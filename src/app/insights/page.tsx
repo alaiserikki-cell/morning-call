@@ -1,105 +1,147 @@
-import { sql, desc, eq, count } from "drizzle-orm";
+import Link from "next/link";
 import { db, schema } from "@/db";
+import { median } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 
-type Row = { key: string | null; action: string; n: number };
+const TYPES = [
+  ["reel_idea", "Reel ideas"],
+  ["static_ad", "Static ads"],
+  ["product_photo", "Product photos"],
+  ["title_fix", "Title fixes"],
+] as const;
+const MIN_N = 5;
 
-function pivot(rows: Row[]) {
-  const m = new Map<string, { use: number; edit: number; skip: number; total: number }>();
-  for (const r of rows) {
-    const k = r.key ?? "not available";
-    const e = m.get(k) ?? { use: 0, edit: 0, skip: 0, total: 0 };
-    if (r.action === "use" || r.action === "edit" || r.action === "skip") e[r.action] += r.n;
-    e.total += r.n;
-    m.set(k, e);
-  }
-  return [...m.entries()].sort((a, b) => b[1].total - a[1].total);
-}
+const top = (xs: string[], k = 3) => {
+  const m = new Map<string, number>();
+  for (const x of xs) m.set(x, (m.get(x) ?? 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, k);
+};
 
+// What gets approved, by brand category and card type. Every number is counted here from the DB.
 export default async function Insights() {
-  if (!db) {
-    return (
-      <main className="mx-auto max-w-3xl px-4 py-20 text-center">
-        <h1 className="text-3xl font-extrabold">Insights</h1>
-        <p className="mt-3 text-muted">Connect Neon (DATABASE_URL) to start logging idea actions.</p>
-      </main>
-    );
-  }
-  const e = schema.ideaEvents;
-  const n = sql<number>`count(*)::int`;
-  const [byFormat, byCategory, reasons, [totals]] = await Promise.all([
-    db.select({ key: e.ideaFormat, action: e.action, n }).from(e).groupBy(e.ideaFormat, e.action),
-    db.select({ key: e.category, action: e.action, n }).from(e).groupBy(e.category, e.action),
-    db.select({ reason: e.reason, n: count() }).from(e).where(eq(e.action, "skip")).groupBy(e.reason).orderBy(desc(count())),
-    db.select({ n: count(), medianSecs: sql<number | null>`percentile_cont(0.5) within group (order by ${e.secondsToClick})` }).from(e),
-  ]);
-
-  const skipTotal = reasons.reduce((s, r) => s + r.n, 0);
+  const [events, feedback] = db ? await Promise.all([db.select().from(schema.cardEvents), db.select().from(schema.feedback)]) : [[], []];
+  const decided = events.filter((e) => e.action === "approve" || e.action === "skip");
+  const categories = [...new Set([...decided.map((e) => e.category ?? "not available"), ...feedback.map((f) => f.category ?? "not available")])].sort();
+  const empty = !events.length && !feedback.length;
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-      <p className="text-xs font-semibold uppercase tracking-wider text-accent">Insights</p>
-      <h1 className="mt-1 text-3xl font-extrabold tracking-tight">What people do with the ideas</h1>
-      <p className="mt-2 text-sm text-muted">
-        {totals.n} actions logged{totals.medianSecs != null ? ` · median ${Math.round(totals.medianSecs)}s from card shown to click` : ""}.
-      </p>
-
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        <RateTable title="By idea format" rows={pivot(byFormat as Row[])} />
-        <RateTable title="By brand category" rows={pivot(byCategory as Row[])} />
-      </div>
-
-      <div className="card mt-6 p-6">
-        <h2 className="font-bold">Top skip reasons</h2>
-        {reasons.length === 0 && <p className="mt-3 text-sm text-muted">No skips yet.</p>}
-        <div className="mt-4 space-y-3">
-          {reasons.map((r) => (
-            <div key={r.reason ?? "none"} className="grid grid-cols-[9rem_1fr_3rem] items-center gap-3 text-sm">
-              <span className="font-medium">{r.reason ?? "no reason given"}</span>
-              <div className="h-2.5 overflow-hidden rounded-full bg-tint-2">
-                <div className="h-full rounded-full bg-accent" style={{ width: `${(r.n / skipTotal) * 100}%` }} />
-              </div>
-              <span className="text-right text-muted">{r.n}</span>
-            </div>
-          ))}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-accent">Insights</p>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight">What gets approved</h1>
+          <p className="mt-1 text-sm text-muted">{empty ? "Nothing logged yet." : `${events.length} card actions and ${feedback.length} survey answers so far. Cells with fewer than ${MIN_N} decisions are greyed out.`}</p>
+        </div>
+        <div className="flex gap-2">
+          <a href="/api/export?table=card_events" className="btn-ghost">Export card_events CSV</a>
+          <a href="/api/export?table=feedback" className="btn-ghost">Export feedback CSV</a>
         </div>
       </div>
-    </main>
-  );
-}
 
-function RateTable({ title, rows }: { title: string; rows: [string, { use: number; edit: number; skip: number; total: number }][] }) {
-  const pct = (a: number, t: number) => (t ? `${Math.round((a / t) * 100)}%` : "—");
-  return (
-    <div className="card overflow-x-auto">
-      <h2 className="border-b border-line px-5 py-3 font-bold">{title}</h2>
-      {rows.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-muted">No actions yet.</p>
-      ) : (
+      {/* Category x card type */}
+      <div className="card mt-6 overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="text-xs uppercase tracking-wider text-muted">
+          <thead className="border-b border-line bg-tint-2 text-xs uppercase tracking-wider text-muted">
             <tr>
-              <th className="px-5 py-2"></th>
-              <th className="px-5 py-2">Use</th>
-              <th className="px-5 py-2">Edit</th>
-              <th className="px-5 py-2">Skip</th>
-              <th className="px-5 py-2">n</th>
+              <th className="px-4 py-3">Brand category</th>
+              {TYPES.map(([, label]) => (
+                <th key={label} className="px-4 py-3">{label}</th>
+              ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {rows.map(([k, v]) => (
-              <tr key={k}>
-                <td className="px-5 py-2.5 font-medium">{k}</td>
-                <td className="px-5 py-2.5 text-good">{pct(v.use, v.total)}</td>
-                <td className="px-5 py-2.5">{pct(v.edit, v.total)}</td>
-                <td className="px-5 py-2.5 text-bad">{pct(v.skip, v.total)}</td>
-                <td className="px-5 py-2.5 text-muted">{v.total}</td>
+            {empty ? (
+              <tr>
+                <td className="px-4 py-6 text-muted">e.g. men&apos;s grooming</td>
+                {TYPES.map(([t]) => (
+                  <td key={t} className="px-4 py-6 text-muted/50">— approved · n = —</td>
+                ))}
               </tr>
-            ))}
+            ) : (
+              categories.map((cat) => (
+                <tr key={cat}>
+                  <td className="px-4 py-3 font-medium">{cat}</td>
+                  {TYPES.map(([t]) => {
+                    const cell = decided.filter((e) => (e.category ?? "not available") === cat && e.cardType === t);
+                    const n = cell.length;
+                    const rate = n ? Math.round((cell.filter((e) => e.action === "approve").length / n) * 100) : null;
+                    return (
+                      <td key={t} className={`px-4 py-3 ${n < MIN_N ? "text-muted/50" : ""}`}>
+                        {rate == null ? "—" : `${rate}% approved`} <span className="text-xs">· n = {n}</span>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
+        {empty && (
+          <div className="border-t border-line px-4 py-5 text-center">
+            <p className="font-semibold text-ink">Analyze a brand to start</p>
+            <Link href="/" className="btn-primary mt-3">Analyze a brand</Link>
+          </div>
+        )}
+      </div>
+
+      {!empty && (
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="card p-5">
+            <h2 className="font-bold">Top improve chips and skip reasons, by category</h2>
+            <div className="mt-3 space-y-4 text-sm">
+              {categories.map((cat) => {
+                const ofCat = events.filter((e) => (e.category ?? "not available") === cat);
+                const chips = top(ofCat.filter((e) => e.action === "improve").flatMap((e) => ((e.chips as string[] | null) ?? []).filter((c) => !c.startsWith("note:"))));
+                const reasons = top(ofCat.filter((e) => e.action === "skip" && e.reason).map((e) => e.reason!));
+                return (
+                  <div key={cat}>
+                    <p className="font-semibold">{cat}</p>
+                    <p className="text-muted">Improve: {chips.length ? chips.map(([c, n]) => `${c} (${n})`).join(", ") : "none yet"}</p>
+                    <p className="text-muted">Skip: {reasons.length ? reasons.map(([r, n]) => `${r} (${n})`).join(", ") : "none yet"}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            <div className="card p-5">
+              <h2 className="font-bold">Median seconds to decide</h2>
+              <ul className="mt-3 space-y-1 text-sm">
+                {TYPES.map(([t, label]) => {
+                  const secs = decided.filter((e) => e.cardType === t && e.secondsToDecide != null).map((e) => e.secondsToDecide!);
+                  const m = median(secs);
+                  return (
+                    <li key={t} className="flex justify-between">
+                      <span>{label}</span>
+                      <span className="text-muted">{m == null ? "—" : `${Math.round(m)}s`} · n = {secs.length}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            <div className="card p-5">
+              <h2 className="font-bold">&ldquo;Would you use cards like these every week?&rdquo;</h2>
+              {!feedback.length && <p className="mt-2 text-sm text-muted">No answers yet. They come from shared links.</p>}
+              <ul className="mt-3 space-y-1 text-sm">
+                {categories
+                  .filter((cat) => feedback.some((f) => (f.category ?? "not available") === cat))
+                  .map((cat) => {
+                    const fb = feedback.filter((f) => (f.category ?? "not available") === cat);
+                    const count = (w: string) => fb.filter((f) => f.weekly === w).length;
+                    return (
+                      <li key={cat} className="flex justify-between">
+                        <span>{cat}</span>
+                        <span className="text-muted">yes {count("yes")} · maybe {count("maybe")} · no {count("no")}</span>
+                      </li>
+                    );
+                  })}
+              </ul>
+            </div>
+          </div>
+        </div>
       )}
-    </div>
+    </main>
   );
 }
