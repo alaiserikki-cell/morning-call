@@ -8,7 +8,6 @@ import { getFeed, latestPlan } from "@/lib/cards";
 import { computePrefs, learnedSentences, MIN_ACTIONS_TO_LEARN } from "@/lib/prefs";
 import Feed from "@/components/feed/Feed";
 import BrandKitStrip from "@/components/BrandKitStrip";
-import ShareButton from "@/components/ShareButton";
 import { loadKit } from "@/lib/brandkit";
 
 export const maxDuration = 60;
@@ -83,7 +82,6 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
 
       {/* The feed */}
       <section className="mt-8">
-        {initialCards?.length ? <div className="mb-3 flex justify-end"><ShareButton brandId={a.id} /></div> : null}
         {hasPatterns ? (
           <Feed initialCards={initialCards} initialLearned={initialLearned} ctx={feedCtx} />
         ) : (
@@ -97,14 +95,8 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
         )}
       </section>
 
-      <details className="group mt-12">
-        <summary className="card flex cursor-pointer list-none items-center justify-between p-5">
-          <span>
-            <span className="block text-xs font-semibold uppercase tracking-wider text-accent">How the cards were made</span>
-            <span className="text-lg font-extrabold text-ink">The numbers behind your cards</span>
-          </span>
-          <span className="text-2xl text-muted transition group-open:rotate-90">›</span>
-        </summary>
+      <section className="mt-14">
+        <SectionHead kicker="How the cards were made" title="The numbers behind your cards" />
 
       {/* Stat cards */}
       {s && a.channel && (
@@ -206,7 +198,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
         </section>
       )}
 
-      </details>
+      </section>
 
       <p className="mt-10 text-xs text-muted">YouTube quota used for this analysis: {a.quotaUnits} units.</p>
     </main>

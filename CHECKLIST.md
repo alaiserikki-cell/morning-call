@@ -1,4 +1,4 @@
-# Morning check (about 10 minutes)
+# Morning check (about 5 minutes)
 
 Live site: https://morning-call-bay.vercel.app
 
@@ -8,9 +8,6 @@ Live site: https://morning-call-bay.vercel.app
 4. **Download an ad.** On an ad card, click **Download PNG (1:1)**. You get a 1080×1080 image.
 5. **Actions.** On the card in focus, try **Improve** (pick "shorter", then Rewrite), **Remix** (pick one of 3), **Approve** (`A`) and **Skip** (`S`, pick a reason). Each one should update the card or move to the next.
 6. **Learning.** After 3+ actions, a "What your feed learned" box appears. Click **Get the next 6** at the bottom: the new mix follows your actions. For example, skip both ads and the next batch has none.
-7. **Share.** Click **Share this feed** (above the cards). The link is copied. Open it on your phone: no login, an optional name/role, then the cards. Go through them all and answer the 2-question survey.
-8. **Links.** Open `/links`. Your link shows as opened, with cards acted on, approvals, time and your survey answer.
-9. **Insights.** Open `/insights`. Your phone actions appear in the category × card type table (greyed until a cell has 5+ decisions). The two CSV export buttons download files.
-10. **The numbers.** On a brand page, open "The numbers behind your cards" at the bottom: stats, what's working, and top/bottom videos.
+7. **The numbers.** On a brand page, scroll below the cards to "The numbers behind your cards" (always open): stats, what's working, and top/bottom videos.
 
 Each phase is one commit on GitHub (alaiserikki-cell/morning-call), so any phase can be reviewed or reverted on its own.

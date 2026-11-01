@@ -6,7 +6,7 @@ const TABS = [
   { key: "cards", label: "Your cards", title: "Six cards, about two minutes", body: "Reel ideas with a hook and shot list, static ads, a product photo brief and a title fix for one of your weakest videos. Approve, improve, remix or skip each one.", art: <ArtCards /> },
   { key: "ads", label: "Ads from your products", title: "Real products, ready-to-post ads", body: "Ads are laid out with your logo, your colors and real product photos and prices from your store, in 1:1 and 9:16. Download them as PNGs.", art: <ArtAd /> },
   { key: "why", label: "Why each card", title: "Every card shows its proof", body: "Each card is built from a pattern in your own videos and links to them, with real views and lift. Outliers that may be paid or celebrity-driven are flagged.", art: <ArtBars /> },
-  { key: "approved", label: "What gets approved", title: "Your choices shape the next six", body: "Skip every title fix and the next batch has none. Approve reel ideas and you get more. Across brands, see which cards each category approves.", art: <ArtSplit /> },
+  { key: "approved", label: "What gets approved", title: "Your choices shape the next six", body: "Skip every title fix and the next batch has none. Approve reel ideas and you get more.", art: <ArtSplit /> },
 ];
 
 export default function FeatureTabs() {

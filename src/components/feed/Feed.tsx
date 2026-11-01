@@ -36,14 +36,10 @@ export default function Feed({
   initialCards,
   initialLearned = [],
   ctx,
-  shared = false,
-  endSlot,
 }: {
   initialCards: Card[] | null;
   initialLearned?: string[];
   ctx: FeedContext;
-  shared?: boolean; // a /f/ link: no new batches, only Improve/Remix call the LLM
-  endSlot?: React.ReactNode; // shown once every card is decided
 }) {
   const [learned, setLearned] = useState<string[]>(initialLearned);
   const [nextBusy, setNextBusy] = useState(false);
@@ -137,7 +133,7 @@ export default function Feed({
     next(card.id);
     try {
       await postEvent({ cardId: card.id, action, reason, secondsToDecide: seconds(card.id), viewerId: viewerId(), shareToken: ctx.shareToken ?? null });
-      if (!shared) refreshLearned();
+      refreshLearned();
     } catch {
       replace({ ...card, status: before });
       setFocusId(card.id);
@@ -151,7 +147,7 @@ export default function Feed({
     try {
       const j = await post<{ card: Card }>(`/api/cards/${card.id}/improve`, { chips, note, secondsToDecide: seconds(card.id), viewerId: viewerId(), shareToken: ctx.shareToken ?? null });
       replace(j.card);
-      if (!shared) refreshLearned();
+      refreshLearned();
       setPanel(null);
       setChips([]);
       setNote("");
@@ -182,7 +178,7 @@ export default function Feed({
     try {
       const j = await post<{ card: Card }>(`/api/cards/${card.id}/pick`, { versionId, secondsToDecide: seconds(card.id), viewerId: viewerId(), shareToken: ctx.shareToken ?? null });
       replace(j.card);
-      if (!shared) refreshLearned();
+      refreshLearned();
       setRemix(null);
       setPanel(null);
     } catch (e) {
@@ -267,8 +263,7 @@ export default function Feed({
         </div>
       </div>
 
-      {!pending.length && endSlot}
-      {!pending.length && !endSlot && (
+      {!pending.length && (
         <div className="card mb-4 p-5 text-center">
           <p className="font-bold text-ink">All {cards.length} cards decided.</p>
           <p className="text-sm text-muted">{approved.length} approved. Your approved cards are in the tray below.</p>
@@ -371,15 +366,13 @@ export default function Feed({
         })}
       </div>
 
-      {!shared && (
-        <div className="mt-6 flex flex-col items-center gap-2">
-          <button onClick={getNext} disabled={nextBusy} className="btn-primary !px-6 !py-3">
-            {nextBusy ? "Writing your next 6…" : "Get the next 6"}
-          </button>
-          <p className="text-xs text-muted">Built from what you approved, improved and skipped.</p>
-          {nextError && <p className="text-sm text-bad">{nextError}</p>}
-        </div>
-      )}
+      <div className="mt-6 flex flex-col items-center gap-2">
+        <button onClick={getNext} disabled={nextBusy} className="btn-primary !px-6 !py-3">
+          {nextBusy ? "Writing your next 6…" : "Get the next 6"}
+        </button>
+        <p className="text-xs text-muted">Built from what you approved, improved and skipped.</p>
+        {nextError && <p className="text-sm text-bad">{nextError}</p>}
+      </div>
 
       <ApprovedTray cards={approved} ctx={ctx} />
     </div>
