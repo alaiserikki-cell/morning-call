@@ -1,0 +1,125 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import type { ChannelChoice } from "@/lib/youtube";
+import { fmtNum } from "@/lib/format";
+
+type Source = "auto" | "youtube" | "brand" | "website";
+export type Example = { label: string; channelId?: string; thumbnail?: string | null };
+
+const SOURCES: { value: Source; label: string; placeholder: string }[] = [
+  { value: "auto", label: "Any", placeholder: "Brand name, YouTube link or website…" },
+  { value: "youtube", label: "YouTube", placeholder: "youtube.com/@brand or @brand" },
+  { value: "brand", label: "Brand name", placeholder: "e.g. Bombay Shaving Company" },
+  { value: "website", label: "Website", placeholder: "e.g. brand.com" },
+];
+
+export default function SearchBox({ examples }: { examples: Example[] }) {
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const [source, setSource] = useState<Source>("auto");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [choices, setChoices] = useState<ChannelChoice[] | null>(null);
+
+  async function resolve(input: string, src: Source = source) {
+    if (!input.trim()) return;
+    setBusy(true);
+    setError(null);
+    setChoices(null);
+    try {
+      const res = await fetch("/api/resolve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: input, source: src }) });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? "Something went wrong");
+      if (j.kind === "channel") router.push(`/brand/${j.id}${j.site ? `?site=${encodeURIComponent(j.site)}` : ""}`);
+      else if (j.kind === "website-only") router.push(`/brand/${j.id}`);
+      else if (j.kind === "choices") {
+        setChoices(j.channels);
+        setBusy(false);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong");
+      setBusy(false);
+    }
+  }
+
+  const ph = SOURCES.find((s) => s.value === source)!.placeholder;
+
+  return (
+    <div className="mx-auto w-full max-w-2xl">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          resolve(q);
+        }}
+        className="flex items-center gap-2 rounded-full border border-line bg-white p-2 pl-2 shadow-soft focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-tint"
+      >
+        <label className="sr-only" htmlFor="source">Source</label>
+        <select
+          id="source"
+          value={source}
+          onChange={(e) => setSource(e.target.value as Source)}
+          className="h-10 shrink-0 cursor-pointer rounded-full bg-tint px-3 text-sm font-semibold text-accent-dark outline-none"
+        >
+          {SOURCES.map((s) => (
+            <option key={s.value} value={s.value}>{s.label}</option>
+          ))}
+        </select>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={ph}
+          aria-label="Brand, YouTube link or website"
+          className="min-w-0 flex-1 bg-transparent px-1 text-base outline-none placeholder:text-muted/70"
+        />
+        <button type="submit" disabled={busy || !q.trim()} className="btn-primary h-10 shrink-0 !px-5">
+          {busy ? <Spinner /> : null}
+          <span className="hidden sm:inline">{busy ? "Working" : "Analyze"}</span>
+          {!busy && <span className="sm:hidden">Go</span>}
+        </button>
+      </form>
+
+      {error && <p className="mt-3 text-center text-sm text-bad">{error}</p>}
+
+      {choices && (
+        <div className="mt-5 text-center">
+          <p className="mb-3 text-sm text-muted">Which one is the brand?</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {choices.map((c) => (
+              <button key={c.id} onClick={() => { setBusy(true); router.push(`/brand/${c.id}`); }} className="chip !py-1.5 !pl-1.5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {c.thumbnail && <img src={c.thumbnail} alt="" referrerPolicy="no-referrer" className="h-7 w-7 rounded-full" />}
+                <span>{c.title}</span>
+                <span className="text-xs font-normal text-muted">{c.subscribers != null ? `${fmtNum(c.subscribers)} subs` : "subs hidden"}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!choices && examples.length > 0 && (
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-sm">
+          <span className="text-muted">Try:</span>
+          {examples.map((ex) =>
+            ex.channelId ? (
+              <button key={ex.label} onClick={() => { setBusy(true); router.push(`/brand/${ex.channelId}`); }} className="chip">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {ex.thumbnail && <img src={ex.thumbnail} alt="" referrerPolicy="no-referrer" className="h-5 w-5 rounded-full" />}
+                {ex.label}
+              </button>
+            ) : (
+              <button key={ex.label} onClick={() => { setQ(ex.label); setSource("brand"); resolve(ex.label, "brand"); }} className="chip">
+                {ex.label}
+              </button>
+            )
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Spinner() {
+  return <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />;
+}

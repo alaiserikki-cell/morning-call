@@ -1,0 +1,52 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Plus_Jakarta_Sans } from "next/font/google";
+import "./globals.css";
+
+const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"] });
+
+export const metadata: Metadata = {
+  title: "Morning Call — YouTube read-out and campaign ideas for your brand",
+  description: "Type a brand, channel or website. See what's working on YouTube, three campaign ideas, and a predicted brain-response comparison.",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en">
+      <body className={`${jakarta.variable} font-sans antialiased`}>
+        <header className="sticky top-0 z-20 border-b border-line/70 bg-white/85 backdrop-blur">
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+            <Link href="/" className="flex items-center gap-2 font-bold tracking-tight">
+              <Logo />
+              Morning Call
+            </Link>
+            <nav className="flex items-center gap-1 text-sm font-medium text-muted sm:gap-4">
+              <Link href="/#how" className="hidden px-2 py-1 hover:text-ink sm:inline">How it works</Link>
+              <Link href="/insights" className="px-2 py-1 hover:text-ink">Insights</Link>
+              <Link href="/" className="btn-primary !px-4 !py-2">Analyze a brand</Link>
+            </nav>
+          </div>
+        </header>
+        {children}
+        <footer className="mt-24 border-t border-line">
+          <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-xs text-muted sm:flex-row sm:justify-between sm:px-6">
+            <span>Morning Call · numbers from the YouTube Data API, words from an LLM, brain predictions from Meta TRIBE v2 (CC BY-NC). Built with Llama.</span>
+            <span>No login. Nothing runs until you hit Analyze.</span>
+          </div>
+        </footer>
+      </body>
+    </html>
+  );
+}
+
+function Logo() {
+  // A rising sun over a horizon line.
+  return (
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden>
+      <rect width="28" height="28" rx="8" fill="var(--color-accent)" />
+      <path d="M7 18a7 7 0 0 1 14 0" fill="none" stroke="white" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M5 21h18" stroke="white" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M14 6.5v2.5M8.2 9l1.4 1.6M19.8 9l-1.4 1.6" stroke="white" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}

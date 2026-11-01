@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #16131f;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  /* Accent: raspberry rose, with a soft tint for chips and panels. */
+  --color-accent: #e0336f;
+  --color-accent-dark: #b9205a;
+  --color-tint: #fdedf3;
+  --color-tint-2: #fff6f9;
+  --color-ink: #16131f;
+  --color-muted: #6b6578;
+  --color-line: #eee9f0;
+  --color-good: #12805c;
+  --color-good-tint: #e8f6f0;
+  --color-bad: #b43a2a;
+  --color-bad-tint: #fcefec;
+  --font-sans: var(--font-jakarta);
+  --shadow-soft: 0 1px 2px rgba(22, 19, 31, 0.04), 0 8px 24px rgba(22, 19, 31, 0.06);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.card {
+  @apply rounded-2xl border border-line bg-white shadow-soft;
+}
+
+.chip {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-sm font-medium text-ink transition hover:border-accent hover:text-accent;
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-accent-dark disabled:opacity-50;
+}
+
+.btn-ghost {
+  @apply inline-flex items-center justify-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:border-ink;
+}
+
+.skeleton {
+  @apply animate-pulse rounded-lg bg-[#f3eff5];
+}
