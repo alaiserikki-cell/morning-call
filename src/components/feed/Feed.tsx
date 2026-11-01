@@ -7,17 +7,11 @@ import { IMPROVE_CHIPS, SKIP_REASONS, type ImproveChip, type SkipReason } from "
 import { CardBody, TYPE_LABEL, WhyThisCard, confidenceStyle, productOf } from "./CardBody";
 import { AdArtboard, downloadPng, pngName, type AdSize } from "./AdCreative";
 import type { FeedContext } from "./types";
+import { viewerId } from "@/lib/viewer";
 
 type Panel = "improve" | "remix" | "skip" | null;
 type RemixOption = { versionId: number; content: CardContent; confidence: Confidence; effort: Effort };
 
-function viewerId() {
-  const m = document.cookie.match(/(?:^|; )mc_viewer=([^;]+)/);
-  if (m) return m[1];
-  const id = crypto.randomUUID();
-  document.cookie = `mc_viewer=${id}; path=/; max-age=31536000; samesite=lax`;
-  return id;
-}
 
 async function post<T>(url: string, body: object): Promise<T> {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -38,7 +32,19 @@ async function postEvent(body: object) {
   }
 }
 
-export default function Feed({ initialCards, initialLearned = [], ctx }: { initialCards: Card[] | null; initialLearned?: string[]; ctx: FeedContext }) {
+export default function Feed({
+  initialCards,
+  initialLearned = [],
+  ctx,
+  shared = false,
+  endSlot,
+}: {
+  initialCards: Card[] | null;
+  initialLearned?: string[];
+  ctx: FeedContext;
+  shared?: boolean; // a /f/ link: no new batches, only Improve/Remix call the LLM
+  endSlot?: React.ReactNode; // shown once every card is decided
+}) {
   const [learned, setLearned] = useState<string[]>(initialLearned);
   const [nextBusy, setNextBusy] = useState(false);
   const [nextError, setNextError] = useState<string | null>(null);
@@ -131,7 +137,7 @@ export default function Feed({ initialCards, initialLearned = [], ctx }: { initi
     next(card.id);
     try {
       await postEvent({ cardId: card.id, action, reason, secondsToDecide: seconds(card.id), viewerId: viewerId(), shareToken: ctx.shareToken ?? null });
-      refreshLearned();
+      if (!shared) refreshLearned();
     } catch {
       replace({ ...card, status: before });
       setFocusId(card.id);
@@ -145,7 +151,7 @@ export default function Feed({ initialCards, initialLearned = [], ctx }: { initi
     try {
       const j = await post<{ card: Card }>(`/api/cards/${card.id}/improve`, { chips, note, secondsToDecide: seconds(card.id), viewerId: viewerId(), shareToken: ctx.shareToken ?? null });
       replace(j.card);
-      refreshLearned();
+      if (!shared) refreshLearned();
       setPanel(null);
       setChips([]);
       setNote("");
@@ -176,7 +182,7 @@ export default function Feed({ initialCards, initialLearned = [], ctx }: { initi
     try {
       const j = await post<{ card: Card }>(`/api/cards/${card.id}/pick`, { versionId, secondsToDecide: seconds(card.id), viewerId: viewerId(), shareToken: ctx.shareToken ?? null });
       replace(j.card);
-      refreshLearned();
+      if (!shared) refreshLearned();
       setRemix(null);
       setPanel(null);
     } catch (e) {
@@ -260,7 +266,8 @@ export default function Feed({ initialCards, initialLearned = [], ctx }: { initi
         </div>
       </div>
 
-      {!pending.length && (
+      {!pending.length && endSlot}
+      {!pending.length && !endSlot && (
         <div className="card mb-4 p-5 text-center">
           <p className="font-bold text-ink">All {cards.length} cards decided.</p>
           <p className="text-sm text-muted">{approved.length} approved. Your approved cards are in the tray below.</p>
@@ -363,13 +370,15 @@ export default function Feed({ initialCards, initialLearned = [], ctx }: { initi
         })}
       </div>
 
-      <div className="mt-6 flex flex-col items-center gap-2">
-        <button onClick={getNext} disabled={nextBusy} className="btn-primary !px-6 !py-3">
-          {nextBusy ? "Writing your next 6…" : "Get the next 6"}
-        </button>
-        <p className="text-xs text-muted">Built from what you approved, improved and skipped.</p>
-        {nextError && <p className="text-sm text-bad">{nextError}</p>}
-      </div>
+      {!shared && (
+        <div className="mt-6 flex flex-col items-center gap-2">
+          <button onClick={getNext} disabled={nextBusy} className="btn-primary !px-6 !py-3">
+            {nextBusy ? "Writing your next 6…" : "Get the next 6"}
+          </button>
+          <p className="text-xs text-muted">Built from what you approved, improved and skipped.</p>
+          {nextError && <p className="text-sm text-bad">{nextError}</p>}
+        </div>
+      )}
 
       <ApprovedTray cards={approved} ctx={ctx} />
     </div>

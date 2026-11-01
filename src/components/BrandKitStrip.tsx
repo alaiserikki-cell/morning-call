@@ -12,7 +12,7 @@ const SOURCE_LABEL: Record<string, string> = {
 };
 
 
-export default function BrandKitStrip({ kit, brandId, brandName }: { kit: BrandKit | null; brandId: string; brandName: string }) {
+export default function BrandKitStrip({ kit, brandId, brandName, readOnly = false }: { kit: BrandKit | null; brandId: string; brandName: string; readOnly?: boolean }) {
   const router = useRouter();
   const [state, setState] = useState(kit);
   const [url, setUrl] = useState("");
@@ -27,7 +27,7 @@ export default function BrandKitStrip({ kit, brandId, brandName }: { kit: BrandK
   const priced = active.filter((p) => p.price != null).length;
 
   async function patch(body: object) {
-    if (!brandId) return;
+    if (!brandId || readOnly) return;
     const res = await fetch("/api/brandkit", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ brandId, ...body }) });
     if (res.ok) setState(await res.json());
   }
@@ -71,7 +71,7 @@ export default function BrandKitStrip({ kit, brandId, brandName }: { kit: BrandK
     <section className="card mt-6 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-bold uppercase tracking-wider text-muted">Brand kit</h2>
-        {brandId && active.length > 0 && (
+        {!readOnly && active.length > 0 && (
           <button onClick={() => setShowPaste((v) => !v)} className="text-xs font-semibold text-accent hover:underline">
             {showPaste ? "Cancel" : "Use a different website or product link"}
           </button>
@@ -91,7 +91,7 @@ export default function BrandKitStrip({ kit, brandId, brandName }: { kit: BrandK
             <div className="flex gap-1.5">
               {(state?.colors ?? []).map((c, i) => (
                 <label key={i} title={`${c} — click to change`} className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-lg border border-line" style={{ background: c }}>
-                  <input type="color" value={c} onChange={(e) => changeColor(i, e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" disabled={!brandId} />
+                  <input type="color" value={c} onChange={(e) => changeColor(i, e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" disabled={readOnly} />
                 </label>
               ))}
             </div>
@@ -121,7 +121,7 @@ export default function BrandKitStrip({ kit, brandId, brandName }: { kit: BrandK
                       <span className="truncate font-semibold text-ink">{p.name}</span>
                     )}
                     {fmtPrice(p.price, p.currency) && <span className="shrink-0 text-muted">{fmtPrice(p.price, p.currency)}</span>}
-                    {p.id != null && (
+                    {p.id != null && !readOnly && (
                       <button onClick={() => patch({ product: { id: p.id, removed: true } })} aria-label={`Remove ${p.name}`} className="shrink-0 rounded-full px-1 text-muted hover:bg-bad-tint hover:text-bad">×</button>
                     )}
                   </span>
@@ -156,7 +156,7 @@ export default function BrandKitStrip({ kit, brandId, brandName }: { kit: BrandK
                 No products found{state?.website ? ` on ${new URL(state.website).hostname}` : ""}
                 {state?.notes.rateLimited ? " (the site limited automated reading)" : ""}. Ideas will say &ldquo;pick a product&rdquo; until you add a link.
               </p>
-              {brandId && pasteForm}
+              {!readOnly && pasteForm}
             </div>
           )}
           {showPaste && active.length > 0 && <div className="mt-3">{pasteForm}</div>}

@@ -33,7 +33,8 @@ export async function logCardEvent(
     viewerId: e.viewerId ?? null,
     shareToken: e.shareToken ?? null,
   });
-  if (action === "approve" || action === "skip") {
+  // On a shared link each viewer decides for themselves, so the brand's own card status is untouched.
+  if ((action === "approve" || action === "skip") && !e.shareToken) {
     await db.update(schema.cards).set({ status: action === "approve" ? "approved" : "skipped" }).where(eq(schema.cards.id, card.id));
   }
 }

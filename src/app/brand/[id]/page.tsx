@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { getAnalysis, type Analysis } from "@/lib/analyze";
 import { fmtNum, fmtLift, fmtPct, fmtDuration } from "@/lib/format";
-import { eligibleTitleFeatures, outlierIds, type VideoStat } from "@/lib/stats";
-import { patternName, type AnalysisPoint } from "@/lib/llm";
+import type { VideoStat } from "@/lib/stats";
+import type { AnalysisPoint } from "@/lib/llm";
+import { buildFeedContext } from "@/lib/feed-context";
 import { getFeed, latestPlan } from "@/lib/cards";
 import { computePrefs, learnedSentences, MIN_ACTIONS_TO_LEARN } from "@/lib/prefs";
 import Feed from "@/components/feed/Feed";
-import type { FeedContext } from "@/components/feed/types";
 import BrandKitStrip from "@/components/BrandKitStrip";
+import ShareButton from "@/components/ShareButton";
 import { loadKit } from "@/lib/brandkit";
 
 export const maxDuration = 60;
@@ -34,27 +35,10 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
   const byId = new Map((s?.videos ?? []).map((v) => [v.id, v]));
   const hasPatterns = !!a.llm && a.llm.working.length + a.llm.notWorking.length > 0;
   const initialCards = hasPatterns ? await getFeed(a.id).catch(() => null) : null;
-  const outliers = outlierIds(s?.videos ?? []);
   // What the latest batch was built from, shown once there are enough actions to learn from.
   const [plan, prefs] = hasPatterns ? await Promise.all([latestPlan(a.id).catch(() => null), computePrefs(a.id).catch(() => null)]) : [null, null];
+  const feedCtx = buildFeedContext(a, kit);
   const initialLearned = plan?.learned?.length && (prefs?.actions ?? 0) >= MIN_ACTIONS_TO_LEARN ? learnedSentences(plan.learned, "this") : [];
-  // Everything the feed shows next to the LLM's words comes from here: DB rows and code.
-  const feedCtx: FeedContext = {
-    brandId: a.id,
-    brandName: a.brandName,
-    kit: {
-      logoUrl: kit?.logoUrl ?? null,
-      logoLight: !!kit?.notes.logoLight,
-      colors: kit?.colors ?? [],
-      products: (kit?.products ?? []).filter((p) => !p.removed).map((p) => ({ name: p.name, price: p.price, currency: p.currency, imageUrl: p.imageUrl, url: p.url })),
-    },
-    videos: Object.fromEntries((s?.videos ?? []).map((v) => [v.id, { id: v.id, title: v.title, thumbnail: v.thumbnail, views: v.views, lift: v.lift, isShort: v.isShort, outlier: outliers.has(v.id) }])),
-    patterns: Object.fromEntries([
-      ...(a.llm?.working ?? []).map((p, i) => [`P${i + 1}`, { id: `P${i + 1}`, kind: "working" as const, name: patternName(p), point: p.point }]),
-      ...(a.llm?.notWorking ?? []).map((p, i) => [`N${i + 1}`, { id: `N${i + 1}`, kind: "not working" as const, name: patternName(p), point: p.point }]),
-    ]),
-    eligibleFeatures: s ? eligibleTitleFeatures(s) : [],
-  };
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -96,6 +80,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
 
       {/* The feed */}
       <section className="mt-8">
+        {initialCards?.length ? <div className="mb-3 flex justify-end"><ShareButton brandId={a.id} /></div> : null}
         {hasPatterns ? (
           <Feed initialCards={initialCards} initialLearned={initialLearned} ctx={feedCtx} />
         ) : (

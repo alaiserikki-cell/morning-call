@@ -148,3 +148,34 @@ export const cardEvents = pgTable("card_events", {
   shareToken: text("share_token"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+// A shareable feed: /f/[token] shows one batch's cards to a brand team, no login.
+export const shareLinks = pgTable("share_links", {
+  token: text("token").primaryKey(),
+  brandId: text("brand_id").notNull(),
+  batchId: text("batch_id").notNull(),
+  opens: integer("opens").notNull().default(0),
+  firstOpenedAt: timestamp("first_opened_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Optional name and role a viewer gives on first visit (viewer id lives in a cookie).
+export const viewers = pgTable("viewers", {
+  id: text("id").primaryKey(),
+  name: text("name"),
+  role: text("role"), // founder | marketing lead | content | agency | other
+  shareToken: text("share_token"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// End-of-feed survey on shared links.
+export const feedback = pgTable("feedback", {
+  id: serial("id").primaryKey(),
+  shareToken: text("share_token"),
+  brandId: text("brand_id").notNull(),
+  category: text("category"),
+  viewerId: text("viewer_id"),
+  weekly: text("weekly"), // yes | maybe | no
+  payFor: text("pay_for"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
