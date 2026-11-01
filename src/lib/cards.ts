@@ -217,8 +217,8 @@ function checkCard(raw: unknown, ctx: Ctx, allowed: Set<string>, claimed: Map<st
     const video = ctx.videos.get(c.video_id);
     if (!video || !ctx.bottomIds.has(c.video_id) || !ctx.eligible.length) return null;
     const after = unban(c.new_title.trim());
-    // The old title is in the prompt, so its numbers are already allowed.
-    if (!numbersAllowed(after, allowed)) return null;
+    // Numbers in a title must belong to this video (its title or description), not to another product.
+    if (!numbersAllowed(after, allowedNumbers(`${video.title} ${video.description}`))) return null;
     const eligibleNames = new Set(ctx.eligible.map((f) => f.feature));
     const added = titleFeatureDefs.filter((f) => f.test(after) && !f.test(video.title)).map((f) => f.name);
     if (added.some((f) => !eligibleNames.has(f))) return null;
