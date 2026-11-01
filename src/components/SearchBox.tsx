@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ChannelChoice } from "@/lib/youtube";
 import { fmtNum } from "@/lib/format";
@@ -18,6 +18,30 @@ const SOURCES: { value: Source; label: string; placeholder: string }[] = [
 export default function SearchBox({ examples }: { examples: Example[] }) {
   const router = useRouter();
   const [q, setQ] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // "Analyze a brand" links to /#analyze: put the cursor in the search box, on load and on same-page clicks.
+  useEffect(() => {
+    const focusIfAsked = () => {
+      if (window.location.hash === "#analyze") inputRef.current?.focus({ preventScroll: false });
+    };
+    // A repeat click on the same #analyze link doesn't change the hash, so catch the click too.
+    const onClick = (e: MouseEvent) => {
+      if ((e.target as HTMLElement).closest('a[href="/#analyze"]')) {
+        setTimeout(() => {
+          inputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+          inputRef.current?.focus({ preventScroll: true });
+        }, 50);
+      }
+    };
+    focusIfAsked();
+    window.addEventListener("hashchange", focusIfAsked);
+    document.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("hashchange", focusIfAsked);
+      document.removeEventListener("click", onClick);
+    };
+  }, []);
   const [source, setSource] = useState<Source>("auto");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +91,7 @@ export default function SearchBox({ examples }: { examples: Example[] }) {
           ))}
         </select>
         <input
+          ref={inputRef}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={ph}

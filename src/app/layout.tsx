@@ -22,7 +22,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </Link>
             <nav className="flex items-center gap-1 text-sm font-medium text-muted sm:gap-4">
               <Link href="/#how" className="hidden px-2 py-1 hover:text-ink sm:inline">How it works</Link>
-              <Link href="/" className="btn-primary !px-4 !py-2">Analyze a brand</Link>
+              <Link href="/#analyze" className="btn-primary !px-4 !py-2">Analyze a brand</Link>
             </nav>
           </div>
         </header>

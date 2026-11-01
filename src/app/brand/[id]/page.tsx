@@ -24,7 +24,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
       <main className="mx-auto max-w-2xl px-4 py-24 text-center">
         <h1 className="text-2xl font-bold">Couldn&apos;t analyze this brand</h1>
         <p className="mt-2 text-muted">{e instanceof Error ? e.message : "Something went wrong."}</p>
-        <Link href="/" className="btn-primary mt-6">Try another</Link>
+        <Link href="/#analyze" className="btn-primary mt-6">Try another</Link>
       </main>
     );
   }
@@ -62,7 +62,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
         </div>
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <Link href={`/brand/${id}?fresh=1${site ? `&site=${encodeURIComponent(site)}` : ""}`} className="btn-ghost">Re-run</Link>
-          <Link href="/" className="text-xs text-muted hover:text-accent">Wrong brand? Search again with its @handle</Link>
+          <Link href="/#analyze" className="text-xs text-muted hover:text-accent">Wrong brand? Search again with its @handle</Link>
         </div>
       </section>
 
@@ -89,7 +89,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
             <Notice tone="info">
               <b>No cards for this brand yet.</b> Cards are built from patterns in a brand&apos;s YouTube videos, and{" "}
               {!a.channel ? "no YouTube channel was found for it." : !s?.videoCount ? "its channel has no videos." : `its last ${s.videoCount} videos didn't show patterns with at least 2 videos behind them.`}{" "}
-              Try a brand whose channel has about 6 or more videos, or <Link href="/" className="font-semibold underline">search with its @handle or channel link</Link>.
+              Try a brand whose channel has about 6 or more videos, or <Link href="/#analyze" className="font-semibold underline">search with its @handle or channel link</Link>.
             </Notice>
           )
         )}
