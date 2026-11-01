@@ -61,7 +61,10 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
             <span>Analyzed {new Date(a.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })}</span>
           </div>
         </div>
-        <Link href={`/brand/${id}?fresh=1${site ? `&site=${encodeURIComponent(site)}` : ""}`} className="btn-ghost self-start sm:self-center">Re-run</Link>
+        <div className="flex flex-col items-start gap-1 sm:items-end">
+          <Link href={`/brand/${id}?fresh=1${site ? `&site=${encodeURIComponent(site)}` : ""}`} className="btn-ghost">Re-run</Link>
+          <Link href="/" className="text-xs text-muted hover:text-accent">Wrong brand? Search again with its @handle</Link>
+        </div>
       </section>
 
       {a.mode === "website-only" && (
@@ -84,7 +87,13 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
         {hasPatterns ? (
           <Feed initialCards={initialCards} initialLearned={initialLearned} ctx={feedCtx} />
         ) : (
-          !a.llmError && <Notice tone="info">Cards are built from patterns in a brand&apos;s YouTube videos, and this brand has none to read yet.</Notice>
+          !a.llmError && (
+            <Notice tone="info">
+              <b>No cards for this brand yet.</b> Cards are built from patterns in a brand&apos;s YouTube videos, and{" "}
+              {!a.channel ? "no YouTube channel was found for it." : !s?.videoCount ? "its channel has no videos." : `its last ${s.videoCount} videos didn't show patterns with at least 2 videos behind them.`}{" "}
+              Try a brand whose channel has about 6 or more videos, or <Link href="/" className="font-semibold underline">search with its @handle or channel link</Link>.
+            </Notice>
+          )
         )}
       </section>
 

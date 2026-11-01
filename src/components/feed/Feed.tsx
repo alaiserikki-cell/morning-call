@@ -252,6 +252,7 @@ export default function Feed({
       <div className="sticky top-16 z-10 -mx-4 mb-4 flex items-center justify-between gap-3 bg-white/90 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-full sm:border sm:border-line sm:px-5">
         <p className="text-sm font-bold text-ink">
           {cards.length} cards · about 2 minutes
+          {cards.length < 6 && <span className="ml-1 font-normal text-muted">(only {cards.length} of 6 passed our checks)</span>}
           <span className="ml-2 font-normal text-muted">{done ? `${done} done` : "A approve · I improve · R remix · S skip"}</span>
         </p>
         <div className="flex gap-1.5" aria-label="Progress">

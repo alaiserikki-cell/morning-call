@@ -40,7 +40,12 @@ class QuotaTracker {
     void logQuota(this.requestId, endpoint, units);
     const res = await fetch(url, { cache: "no-store" });
     const json = await res.json();
-    if (!res.ok) throw new Error(`YouTube ${endpoint} failed: ${json?.error?.message ?? res.status}`);
+    if (!res.ok) {
+      const reason = json?.error?.errors?.[0]?.reason ?? "";
+      if (/quota/i.test(reason) || /quota/i.test(json?.error?.message ?? ""))
+        throw new Error("YouTube's free daily limit is used up. Try again tomorrow, or paste the brand's @handle or channel link (it uses far less).");
+      throw new Error(`YouTube ${endpoint} failed: ${json?.error?.message ?? res.status}`);
+    }
     return json;
   }
 }

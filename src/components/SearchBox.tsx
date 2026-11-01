@@ -82,9 +82,21 @@ export default function SearchBox({ examples }: { examples: Example[] }) {
 
       {error && <p className="mt-3 text-center text-sm text-bad">{error}</p>}
 
+      <details className="mx-auto mt-4 max-w-xl text-left text-sm">
+        <summary className="cursor-pointer text-center text-xs font-semibold text-muted hover:text-ink">What works best?</summary>
+        <ul className="mt-2 list-disc space-y-1 rounded-xl bg-tint-2 py-3 pl-8 pr-4 text-xs text-muted">
+          <li><b className="text-ink">Best input:</b> the brand&apos;s YouTube @handle or channel link. A brand name is searched, and you pick from the top 3.</li>
+          <li><b className="text-ink">Needs a YouTube channel with videos</b> (about 6 or more). Cards are built from what worked in them; a website alone isn&apos;t enough.</li>
+          <li><b className="text-ink">Real products and prices</b> come from the brand&apos;s own online store (Shopify stores work best). Marketplaces like Amazon or Nykaa aren&apos;t read.</li>
+          <li><b className="text-ink">If products are missing,</b> paste the store&apos;s website or a product link in the Brand kit on the results page.</li>
+          <li>Some stores block automated reading; then cards say &ldquo;pick a product&rdquo;. Free limits can also mean &ldquo;Busy right now&rdquo;; try again in a minute.</li>
+        </ul>
+      </details>
+
       {choices && (
         <div className="mt-5 text-center">
-          <p className="mb-3 text-sm text-muted">Which one is the brand?</p>
+          <p className="mb-1 text-sm text-muted">Which one is the brand? Pick the official channel (usually the one with the most subscribers).</p>
+          <p className="mb-3 text-xs text-muted">Not in this list? Paste the brand&apos;s YouTube @handle or channel link instead, which always finds the exact channel.</p>
           <div className="flex flex-wrap justify-center gap-2">
             {choices.map((c) => (
               <button key={c.id} onClick={() => { setBusy(true); router.push(`/brand/${c.id}`); }} className="chip !py-1.5 !pl-1.5">

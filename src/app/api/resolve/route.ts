@@ -41,7 +41,7 @@ export async function POST(req: Request) {
 
     // 3. Brand name: search.list (100 units, cached 24h), user confirms.
     const channels = await searchChannels(tracker, input);
-    if (!channels.length) return NextResponse.json({ error: "No YouTube channel found for that name. Try the brand's website instead." }, { status: 404 });
+    if (!channels.length) return NextResponse.json({ error: "No YouTube channel found for that name. Try its @handle or channel link, or the brand's website." }, { status: 404 });
     return NextResponse.json({ kind: "choices", channels, units: tracker.used });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Something went wrong" }, { status: 500 });
