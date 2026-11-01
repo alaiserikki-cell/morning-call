@@ -86,7 +86,7 @@ export default function BrandKitStrip({ kit, brandId, brandName }: { kit: BrandK
         <div className="flex shrink-0 items-center gap-4">
           {state?.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={state.logoUrl} alt={`${brandName} logo`} referrerPolicy="no-referrer" className="h-14 w-14 rounded-xl border border-line bg-white object-contain p-1" />
+            <img src={state.logoUrl} alt={`${brandName} logo`} referrerPolicy="no-referrer" className={`h-14 w-14 rounded-xl border border-line object-contain p-1 ${state.notes.logoLight ? "bg-ink" : "bg-white"}`} />
           ) : (
             <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-line bg-tint text-xl font-extrabold text-accent-dark">{brandName.slice(0, 1)}</div>
           )}

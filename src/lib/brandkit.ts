@@ -15,7 +15,7 @@ export type BrandKit = {
   colorSource: "website" | "logo" | "default" | "edited";
   productSource: string | null;
   products: KitProduct[]; // includes removed ones, so the strip can show what was taken out
-  notes: { requests: number; blocked: boolean; rateLimited: boolean };
+  notes: { requests: number; blocked: boolean; rateLimited: boolean; logoLight?: boolean };
 };
 
 export const activeProducts = (kit: BrandKit | null) => (kit?.products ?? []).filter((p) => !p.removed);
@@ -49,6 +49,26 @@ async function colorsFromImage(url: string): Promise<string[]> {
   } catch (e) {
     console.error("logo color read failed", e);
     return [];
+  }
+}
+
+/** True when the logo is mostly light (e.g. white, made for a dark header), so it needs a dark tile. */
+async function logoIsLight(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return false;
+    const sharp = (await import("sharp")).default;
+    const { data } = await sharp(Buffer.from(await res.arrayBuffer())).resize(32, 32, { fit: "inside" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 128) continue; // transparent pixels don't count
+      sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      n++;
+    }
+    return n > 0 && sum / n > 200;
+  } catch {
+    return false;
   }
 }
 
@@ -100,7 +120,7 @@ export async function saveKit(brandId: string, info: BrandInfo | null, fallbackL
     colors,
     colorSource,
     productSource: keepPrev ? prev!.productSource : (info?.productSource ?? null),
-    notes: { requests: info?.requests ?? 0, blocked: info?.blocked ?? false, rateLimited: info?.rateLimited ?? false },
+    notes: { requests: info?.requests ?? 0, blocked: info?.blocked ?? false, rateLimited: info?.rateLimited ?? false, logoLight: logoUrl ? await logoIsLight(logoUrl) : false },
     products: keepPrev
       ? prev!.products
       : found.map((p) => ({ ...p, id: null, removed: removedNames.has(p.name.toLowerCase()), source: info?.productSource ?? "website" })),

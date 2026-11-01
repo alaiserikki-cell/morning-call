@@ -148,7 +148,15 @@ function findColors(html: string) {
   const theme = meta(html, "theme-color");
   if (theme && HEX.test(theme)) found.push(toHex6(theme.match(HEX)![0]));
   for (const m of html.matchAll(/--[\w-]*(?:brand|primary|accent|secondary|button|theme)[\w-]*\s*:\s*(#[0-9a-f]{3,6})\b/gi)) found.push(toHex6(m[1]));
-  return [...new Set(found)].filter((c) => !isNeutral(c)).slice(0, 3);
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const out: string[] = [];
+  for (const c of found) {
+    if (isNeutral(c)) continue;
+    // Near-identical shades (e.g. #00e5ff and #05e6fa) count once.
+    if (out.some((o) => Math.hypot(...rgb(o).map((v, i) => v - rgb(c)[i])) < 60)) continue;
+    out.push(c);
+  }
+  return out.slice(0, 3);
 }
 
 /** Product name from a sitemap image title ("boAt Stone Grenade | Bluetooth Speakers…") or the URL slug. */
