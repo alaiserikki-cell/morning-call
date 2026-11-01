@@ -8,7 +8,7 @@ export default function Loading() {
           <div className="skeleton h-4 w-80 max-w-full" />
         </div>
       </div>
-      <p className="mt-6 text-center text-sm font-medium text-muted">Pulling the last 50 uploads, reading the website and writing ideas — usually under 30 seconds…</p>
+      <p className="mt-6 text-center text-sm font-medium text-muted">Pulling the last 50 uploads, reading your products and writing your cards — usually under 30 seconds…</p>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="card space-y-3 p-5">

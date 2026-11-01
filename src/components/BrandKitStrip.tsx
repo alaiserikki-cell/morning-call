@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BrandKit } from "@/lib/brandkit";
+import { fmtPrice } from "@/lib/format";
 
 const SOURCE_LABEL: Record<string, string> = {
   "products.json": "store catalog",
@@ -10,11 +11,6 @@ const SOURCE_LABEL: Record<string, string> = {
   "json-ld": "product pages",
 };
 
-function fmtPrice(price: number | null, currency: string) {
-  if (price == null) return null;
-  const n = price.toLocaleString("en-IN", { maximumFractionDigits: 2 });
-  return currency === "INR" ? `₹${n}` : currency ? `${currency} ${n}` : n;
-}
 
 export default function BrandKitStrip({ kit, brandId, brandName }: { kit: BrandKit | null; brandId: string; brandName: string }) {
   const router = useRouter();
@@ -23,6 +19,7 @@ export default function BrandKitStrip({ kit, brandId, brandName }: { kit: BrandK
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPaste, setShowPaste] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const colorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const active = (state?.products ?? []).filter((p) => !p.removed);
@@ -110,7 +107,7 @@ export default function BrandKitStrip({ kit, brandId, brandName }: { kit: BrandK
           {active.length > 0 ? (
             <>
               <div className="flex flex-wrap gap-2">
-                {active.map((p) => (
+                {(showAll ? active : active.slice(0, 6)).map((p) => (
                   <span key={p.id ?? p.name} className="inline-flex max-w-full items-center gap-2 rounded-full border border-line bg-white py-1 pl-1 pr-2 text-xs">
                     {p.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -129,6 +126,11 @@ export default function BrandKitStrip({ kit, brandId, brandName }: { kit: BrandK
                     )}
                   </span>
                 ))}
+                {active.length > 6 && (
+                  <button onClick={() => setShowAll((v) => !v)} className="rounded-full border border-dashed border-line px-3 py-1 text-xs font-semibold text-muted hover:border-accent hover:text-accent">
+                    {showAll ? "Show fewer" : `+${active.length - 6} more`}
+                  </button>
+                )}
               </div>
               <p className="mt-2 text-[11px] text-muted">
                 {active.length} product{active.length === 1 ? "" : "s"} from the {SOURCE_LABEL[state?.productSource ?? ""] ?? "website"}

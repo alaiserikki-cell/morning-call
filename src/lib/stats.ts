@@ -133,3 +133,19 @@ export function computeStats(raw: Video[]): ChannelStats {
     warnings,
   };
 }
+
+export const OUTLIER_LIFT = 20;
+export const OUTLIER_SHARE = 0.4;
+
+/** Videos likely driven by paid reach or a celebrity: lift over 20x, or over 40% of all views pulled. */
+export function outlierIds(videos: VideoStat[]) {
+  const total = videos.reduce((s, v) => s + v.views, 0);
+  return new Set(videos.filter((v) => (v.lift ?? 0) > OUTLIER_LIFT || (total > 0 && v.views / total > OUTLIER_SHARE)).map((v) => v.id));
+}
+
+/** Title features a title fix may use: higher median lift with, and at least 5 videos on both sides. */
+export function eligibleTitleFeatures(stats: ChannelStats) {
+  return stats.titleFeatures.filter(
+    (f) => f.withCount >= MIN_SAMPLE && f.withoutCount >= MIN_SAMPLE && f.withMedianLift != null && f.withoutMedianLift != null && f.withMedianLift > f.withoutMedianLift,
+  );
+}

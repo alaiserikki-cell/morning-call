@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { getAnalysis, type Analysis } from "@/lib/analyze";
 import { fmtNum, fmtLift, fmtPct, fmtDuration } from "@/lib/format";
-import type { VideoStat } from "@/lib/stats";
-import type { AnalysisPoint } from "@/lib/llm";
-import Ideas from "@/components/Ideas";
+import { eligibleTitleFeatures, outlierIds, type VideoStat } from "@/lib/stats";
+import { patternName, type AnalysisPoint } from "@/lib/llm";
+import { getFeed } from "@/lib/cards";
+import Feed from "@/components/feed/Feed";
+import type { FeedContext } from "@/components/feed/types";
 import BrandKitStrip from "@/components/BrandKitStrip";
 import { loadKit } from "@/lib/brandkit";
 
@@ -29,6 +31,26 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
   const s = a.stats;
   const kit = await loadKit(a.id).catch(() => null);
   const byId = new Map((s?.videos ?? []).map((v) => [v.id, v]));
+  const hasPatterns = !!a.llm && a.llm.working.length + a.llm.notWorking.length > 0;
+  const initialCards = hasPatterns ? await getFeed(a.id).catch(() => null) : null;
+  const outliers = outlierIds(s?.videos ?? []);
+  // Everything the feed shows next to the LLM's words comes from here: DB rows and code.
+  const feedCtx: FeedContext = {
+    brandId: a.id,
+    brandName: a.brandName,
+    kit: {
+      logoUrl: kit?.logoUrl ?? null,
+      logoLight: !!kit?.notes.logoLight,
+      colors: kit?.colors ?? [],
+      products: (kit?.products ?? []).filter((p) => !p.removed).map((p) => ({ name: p.name, price: p.price, currency: p.currency, imageUrl: p.imageUrl, url: p.url })),
+    },
+    videos: Object.fromEntries((s?.videos ?? []).map((v) => [v.id, { id: v.id, title: v.title, thumbnail: v.thumbnail, views: v.views, lift: v.lift, isShort: v.isShort, outlier: outliers.has(v.id) }])),
+    patterns: Object.fromEntries([
+      ...(a.llm?.working ?? []).map((p, i) => [`P${i + 1}`, { id: `P${i + 1}`, kind: "working" as const, name: patternName(p), point: p.point }]),
+      ...(a.llm?.notWorking ?? []).map((p, i) => [`N${i + 1}`, { id: `N${i + 1}`, kind: "not working" as const, name: patternName(p), point: p.point }]),
+    ]),
+    eligibleFeatures: s ? eligibleTitleFeatures(s) : [],
+  };
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -56,11 +78,35 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
 
       {a.mode === "website-only" && (
         <Notice tone="warn">
-          No YouTube channel found for this brand, so this is <b>website-only mode</b>: there are no video stats, and ideas are based on the website alone.
+          No YouTube channel found for this brand, so this is <b>website-only mode</b>: there are no video stats to build cards from.
         </Notice>
       )}
 
       <BrandKitStrip kit={kit} brandId={a.id} brandName={a.brandName} />
+
+      {a.llmBusy ? (
+        <Notice tone="warn">Busy right now, try again in a minute. The YouTube numbers below are already loaded.</Notice>
+      ) : (
+        a.llmError && <Notice tone="warn">The written analysis failed ({a.llmError}). The numbers below are still accurate. Use Re-run to try again.</Notice>
+      )}
+
+      {/* The feed */}
+      <section className="mt-8">
+        {hasPatterns ? (
+          <Feed initialCards={initialCards} ctx={feedCtx} />
+        ) : (
+          !a.llmError && <Notice tone="info">Cards are built from patterns in a brand&apos;s YouTube videos, and this brand has none to read yet.</Notice>
+        )}
+      </section>
+
+      <details className="group mt-12">
+        <summary className="card flex cursor-pointer list-none items-center justify-between p-5">
+          <span>
+            <span className="block text-xs font-semibold uppercase tracking-wider text-accent">How the cards were made</span>
+            <span className="text-lg font-extrabold text-ink">The numbers behind your cards</span>
+          </span>
+          <span className="text-2xl text-muted transition group-open:rotate-90">›</span>
+        </summary>
 
       {/* Stat cards */}
       {s && a.channel && (
@@ -89,11 +135,6 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
       )}
 
       {/* Working / not working */}
-      {a.llmBusy ? (
-        <Notice tone="warn">Busy right now, try again in a minute. The YouTube numbers below are already loaded.</Notice>
-      ) : (
-        a.llmError && <Notice tone="warn">The written analysis failed ({a.llmError}). The stats below are still accurate. Use Re-run to try again.</Notice>
-      )}
       {s && a.llm && (
         <section className="mt-10 grid gap-6 lg:grid-cols-2">
           <PointColumn title="What's working" tone="good" points={a.llm.working} byId={byId} />
@@ -101,14 +142,6 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
         </section>
       )}
       {a.llm && a.llm.dropped > 0 && <p className="mt-3 text-xs text-muted">{a.llm.dropped} point(s) were dropped because they cited videos that aren&apos;t in this channel&apos;s data.</p>}
-
-      {/* Ideas */}
-      {a.llm && (
-        <section className="mt-14">
-          <SectionHead kicker="Campaign ideas" title="Three ideas to post next" />
-          <Ideas ideas={a.llm.ideas} brand={a.brandName} category={a.llm.brandCategory} />
-        </section>
-      )}
 
 
       {/* Stats tables */}
@@ -149,7 +182,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
         </section>
       )}
 
-      {a.website?.blocked && <Notice tone="info">{new URL(a.website.url).hostname} blocked automated reading, so ideas use YouTube data only and products show as &quot;not available&quot;.</Notice>}
+      {a.website?.blocked && <Notice tone="info">{new URL(a.website.url).hostname} blocked automated reading, so cards use YouTube data only and say &quot;pick a product&quot;.</Notice>}
       {a.website && !a.website.blocked && (
         <section className="mt-14">
           <SectionHead kicker="From the website" title="What the brand says about itself" />
@@ -174,6 +207,8 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
           </div>
         </section>
       )}
+
+      </details>
 
       <p className="mt-10 text-xs text-muted">YouTube quota used for this analysis: {a.quotaUnits} units.</p>
     </main>

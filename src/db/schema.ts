@@ -89,3 +89,61 @@ export const products = pgTable("products", {
   removed: boolean("removed").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+// One generation of 6 cards (one LLM call). Phase 4's "Get the next 6" adds batches.
+export const cardBatches = pgTable("card_batches", {
+  id: text("id").primaryKey(),
+  brandId: text("brand_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const cards = pgTable("cards", {
+  id: text("id").primaryKey(),
+  batchId: text("batch_id").notNull(),
+  brandId: text("brand_id").notNull(),
+  position: integer("position").notNull(),
+  type: text("type").notNull(), // reel_idea | static_ad | product_photo | title_fix
+  patternId: text("pattern_id").notNull(),
+  patternName: text("pattern_name").notNull(),
+  content: jsonb("content").notNull(), // current version; validated in code
+  evidence: jsonb("evidence").notNull().default([]), // real video IDs, checked against the analysis
+  confidence: text("confidence").notNull(), // computed in code
+  effort: text("effort").notNull(), // computed in code
+  tags: jsonb("tags").notNull().default([]), // e.g. ["single-hit"]
+  status: text("status").notNull().default("pending"), // pending | approved | skipped
+  version: integer("version").notNull().default(1),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Every version of a card: generated, improved, and the three remix options (picked or not).
+export const cardVersions = pgTable("card_versions", {
+  id: serial("id").primaryKey(),
+  cardId: text("card_id").notNull(),
+  version: integer("version"), // null for remix options that weren't picked
+  source: text("source").notNull(), // generated | improve | remix-option
+  content: jsonb("content").notNull(),
+  evidence: jsonb("evidence"),
+  confidence: text("confidence"),
+  effort: text("effort"),
+  tags: jsonb("tags"),
+  chips: jsonb("chips"),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const cardEvents = pgTable("card_events", {
+  id: serial("id").primaryKey(),
+  brandId: text("brand_id").notNull(),
+  cardId: text("card_id"),
+  category: text("category"),
+  cardType: text("card_type").notNull(),
+  action: text("action").notNull(), // approve | improve | remix | skip
+  chips: jsonb("chips"),
+  reason: text("reason"),
+  originalText: text("original_text"),
+  finalText: text("final_text"),
+  secondsToDecide: integer("seconds_to_decide"),
+  viewerId: text("viewer_id"),
+  shareToken: text("share_token"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
