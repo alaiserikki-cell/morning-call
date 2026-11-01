@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { complete, type Turn } from "./llm-provider";
+import { complete } from "./llm-provider";
 import type { BrandInfo } from "./website";
 import type { ChannelStats, VideoStat } from "./stats";
 
@@ -102,6 +102,14 @@ function buildPrompt(brandName: string, brand: BrandInfo | null, stats: ChannelS
   return `DATA:\n${JSON.stringify(data, null, 1)}\n\n${ask}`;
 }
 
+function safeJson(text: string): unknown {
+  try {
+    return extractJson(text);
+  } catch {
+    return null;
+  }
+}
+
 function extractJson(text: string) {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   const body = fenced ? fenced[1] : text;
@@ -123,19 +131,12 @@ export async function runAnalysis(brandName: string, brand: BrandInfo | null, st
   const prompt = buildPrompt(brandName, brand, stats);
   const allowed = new Set(prompt.match(/\d+(?:[.,]\d+)?/g) ?? []);
 
-  let parsed: z.infer<typeof Output> | null = null;
-  let lastErr: unknown;
-  const messages: Turn[] = [{ role: "user", content: prompt }];
-  for (let attempt = 0; attempt < 2 && !parsed; attempt++) {
-    const text = await complete(SYSTEM, messages, { json: true });
-    try {
-      parsed = Output.parse(extractJson(text));
-    } catch (e) {
-      lastErr = e;
-      messages.push({ role: "assistant", content: text }, { role: "user", content: "That was not valid JSON for the requested shape. Return only the corrected JSON." });
-    }
-  }
-  if (!parsed) throw new Error(`LLM returned invalid JSON: ${String(lastErr).slice(0, 300)}`);
+  // One call per input; output that fails validation isn't cached, so a later run can try again.
+  const valid = (text: string) => Output.safeParse(safeJson(text)).success;
+  const text = await complete(SYSTEM, [{ role: "user", content: prompt }], { purpose: "analysis", json: true, accept: valid });
+  const result = Output.safeParse(safeJson(text));
+  if (!result.success) throw new Error(`LLM returned invalid JSON: ${result.error.message.slice(0, 300)}`);
+  const parsed = result.data;
 
   const known = new Set(stats?.videos.map((v) => v.id) ?? []);
   let dropped = 0;

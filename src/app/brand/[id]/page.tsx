@@ -4,7 +4,6 @@ import { fmtNum, fmtLift, fmtPct, fmtDuration } from "@/lib/format";
 import type { VideoStat } from "@/lib/stats";
 import type { AnalysisPoint } from "@/lib/llm";
 import Ideas from "@/components/Ideas";
-import BrainUpload from "@/components/BrainUpload";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -26,7 +25,6 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
   }
 
   const s = a.stats;
-  const brainLive = !!process.env.TRIBE_WORKER_URL;
   const byId = new Map((s?.videos ?? []).map((v) => [v.id, v]));
 
   return (
@@ -86,7 +84,11 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
       )}
 
       {/* Working / not working */}
-      {a.llmError && <Notice tone="warn">The written analysis failed ({a.llmError}). The stats below are still accurate. Use Re-run to try again.</Notice>}
+      {a.llmBusy ? (
+        <Notice tone="warn">Busy right now, try again in a minute. The YouTube numbers below are already loaded.</Notice>
+      ) : (
+        a.llmError && <Notice tone="warn">The written analysis failed ({a.llmError}). The stats below are still accurate. Use Re-run to try again.</Notice>
+      )}
       {s && a.llm && (
         <section className="mt-10 grid gap-6 lg:grid-cols-2">
           <PointColumn title="What's working" tone="good" points={a.llm.working} byId={byId} />
@@ -95,21 +97,14 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
       )}
       {a.llm && a.llm.dropped > 0 && <p className="mt-3 text-xs text-muted">{a.llm.dropped} point(s) were dropped because they cited videos that aren&apos;t in this channel&apos;s data.</p>}
 
-      {/* Ideas + brain check */}
+      {/* Ideas */}
       {a.llm && (
         <section className="mt-14">
           <SectionHead kicker="Campaign ideas" title="Three ideas to post next" />
-          <Ideas ideas={a.llm.ideas} brand={a.brandName} category={a.llm.brandCategory} brainLive={brainLive} />
+          <Ideas ideas={a.llm.ideas} brand={a.brandName} category={a.llm.brandCategory} />
         </section>
       )}
 
-      {/* Video upload needs the GPU worker, so it only appears once TRIBE_WORKER_URL is set. */}
-      {brainLive && (
-        <section className="mt-14">
-          <SectionHead kicker="Brain check" title="Check your own video" />
-          <BrainUpload />
-        </section>
-      )}
 
       {/* Stats tables */}
       {s && (

@@ -1,39 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { CampaignIdea } from "@/lib/llm";
-import { predictText, sentenceAt, spokenText, BRAIN_NOTE, NO_BRAIN, type BrainResult } from "@/lib/brain";
-import BrainChart from "./BrainChart";
-
-type BrainState = { status: "running" } | { status: "done"; r: BrainResult } | { status: "error"; message: string };
 
 const SKIP_REASONS = ["off-brand", "wrong product", "too much effort", "done before", "weak idea"] as const;
 
-
-export default function Ideas({ ideas, brand, category, brainLive }: { ideas: CampaignIdea[]; brand: string; category: string; brainLive: boolean }) {
-  const [brain, setBrain] = useState<Record<string, BrainState>>({});
-  const started = useRef(false);
-
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    // All three scripts go to the worker in parallel; cards render right away.
-    for (const idea of ideas) {
-      setBrain((b) => ({ ...b, [idea.id]: { status: "running" } }));
-      predictText(spokenText(idea), brainLive)
-        .then((r) => setBrain((b) => ({ ...b, [idea.id]: { status: "done", r } })))
-        .catch((e: Error) => setBrain((b) => ({ ...b, [idea.id]: { status: "error", message: e.message } })));
-    }
-  }, [ideas, brainLive]);
-
+export default function Ideas({ ideas, brand, category }: { ideas: CampaignIdea[]; brand: string; category: string }) {
   return (
-    <div>
-      <div className="grid gap-5 lg:grid-cols-3">
-        {ideas.map((idea) => (
-          <IdeaCard key={idea.id} idea={idea} brand={brand} category={category} brain={brain[idea.id]} />
-        ))}
-      </div>
-      <Comparison ideas={ideas} brain={brain} />
+    <div className="grid gap-5 lg:grid-cols-3">
+      {ideas.map((idea) => (
+        <IdeaCard key={idea.id} idea={idea} brand={brand} category={category} />
+      ))}
     </div>
   );
 }
@@ -44,7 +21,7 @@ function confidenceStyle(c: CampaignIdea["confidence"]) {
   return "bg-[#efeafd] text-[#5b3fd1]";
 }
 
-function IdeaCard({ idea, brand, category, brain }: { idea: CampaignIdea; brand: string; category: string; brain?: BrainState }) {
+function IdeaCard({ idea, brand, category }: { idea: CampaignIdea; brand: string; category: string }) {
   const shownAt = useRef(Date.now());
   const [mode, setMode] = useState<"view" | "edit" | "skip">("view");
   const [draft, setDraft] = useState(idea.script);
@@ -95,21 +72,6 @@ function IdeaCard({ idea, brand, category, brain }: { idea: CampaignIdea; brand:
         <div><dt className="inline font-semibold text-ink">Builds on: </dt><dd className="inline">{idea.buildsOnText ?? "nothing in your data yet — a new bet"}</dd></div>
       </dl>
 
-      {/* Brain check: hidden when there's no stored result and no worker to run one */}
-      {!(brain?.status === "error" && brain.message === NO_BRAIN) && <div className="mt-4 border-t border-line pt-4">
-        <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">Brain check</p>
-        {(!brain || brain.status === "running") && (
-          <div>
-            <div className="skeleton h-36 w-full" />
-            <p className="mt-2 flex items-center gap-2 text-xs text-muted">
-              <span className="h-3 w-3 animate-spin rounded-full border-2 border-accent/30 border-t-accent" /> Running brain check…
-            </p>
-          </div>
-        )}
-        {brain?.status === "error" && <p className="rounded-lg bg-tint-2 px-3 py-4 text-center text-sm text-muted">Brain check unavailable right now</p>}
-        {brain?.status === "done" && <BrainChart r={brain.r} />}
-      </div>}
-
       {/* Actions */}
       <div className="mt-auto pt-5">
         {done ? (
@@ -141,52 +103,3 @@ function IdeaCard({ idea, brand, category, brain }: { idea: CampaignIdea; brand:
   );
 }
 
-function Comparison({ ideas, brain }: { ideas: CampaignIdea[]; brain: Record<string, BrainState> }) {
-  const done = ideas.flatMap((i) => (brain[i.id]?.status === "done" ? [{ idea: i, r: (brain[i.id] as { r: BrainResult }).r }] : []));
-  const pending = ideas.some((i) => !brain[i.id] || brain[i.id].status === "running");
-  if (done.length < 2) return null;
-  const strongest = [...done].sort((a, b) => b.r.first3_mean - a.r.first3_mean)[0];
-  const withWindow = done.filter((d) => d.r.lowest_window);
-  const flattest = [...withWindow].sort((a, b) => a.r.lowest_window!.mean - b.r.lowest_window!.mean)[0];
-  // Predicted responses can be negative, so bars run from the lowest opening (short) to the highest (full).
-  const vals = done.map((d) => d.r.first3_mean);
-  const lo = Math.min(...vals);
-  const span = Math.max(...vals) - lo || 1;
-
-  return (
-    <div className="card mt-6 p-6">
-      <h3 className="text-lg font-extrabold text-ink">How the ideas compare</h3>
-      <p className="text-sm text-muted">Opening = mean predicted response in the first 3 seconds.{pending && " Still waiting on one idea."}</p>
-      <div className="mt-4 space-y-3">
-        {done.map((d) => (
-          <div key={d.idea.id} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-3 text-sm sm:grid-cols-[14rem_1fr_auto]">
-            <span className="truncate font-semibold">{d.idea.name}</span>
-            <div className="h-3 overflow-hidden rounded-full bg-tint-2">
-              <div className={`h-full rounded-full ${d === strongest ? "bg-accent" : "bg-[#f3c3d5]"}`} style={{ width: `${20 + ((d.r.first3_mean - lo) / span) * 80}%` }} />
-            </div>
-            <span className="w-14 text-right font-mono text-xs text-muted">{d.r.first3_mean.toFixed(3)}</span>
-          </div>
-        ))}
-      </div>
-      <div className="mt-5 grid gap-3 md:grid-cols-2">
-        <div className="rounded-xl bg-good-tint p-4 text-sm">
-          <p className="font-bold text-good">Strongest opening</p>
-          <p className="mt-1 text-ink">{strongest.idea.name}</p>
-        </div>
-        {flattest && (
-          <div className="rounded-xl bg-bad-tint p-4 text-sm">
-            <p className="font-bold text-bad">Flattest stretch</p>
-            <p className="mt-1 text-ink">
-              {flattest.idea.name}, {flattest.r.lowest_window!.start.toFixed(0)}–{flattest.r.lowest_window!.end.toFixed(0)}s
-            </p>
-            {(() => {
-              const s = sentenceAt(spokenText(flattest.idea), flattest.r.lowest_window!.start, flattest.r);
-              return s ? <p className="mt-1 text-xs italic text-muted">around: “{s}”</p> : null;
-            })()}
-          </div>
-        )}
-      </div>
-      <p className="mt-4 text-[11px] leading-snug text-muted">{BRAIN_NOTE}</p>
-    </div>
-  );
-}

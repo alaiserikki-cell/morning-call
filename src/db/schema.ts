@@ -43,11 +43,21 @@ export const featuredBrands = pgTable("featured_brands", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-// Real TRIBE v2 outputs keyed by sha256 of the spoken script, so a known script
-// shows its brain check without calling the GPU worker (e.g. results computed on Colab).
-export const brainResults = pgTable("brain_results", {
-  textHash: text("text_hash").primaryKey(),
-  result: jsonb("result").notNull(),
-  source: text("source").notNull(),
+
+// One row per LLM request, for /api/health and the daily count.
+export const llmLog = pgTable("llm_log", {
+  id: serial("id").primaryKey(),
+  model: text("model").notNull(),
+  purpose: text("purpose").notNull(),
+  status: text("status").notNull(), // ok | busy | error
+  attempts: integer("attempts").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// LLM output keyed by sha256 of model + prompt, so the same input is never sent twice.
+export const llmCache = pgTable("llm_cache", {
+  inputHash: text("input_hash").primaryKey(),
+  purpose: text("purpose").notNull(),
+  output: text("output").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });

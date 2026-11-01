@@ -6,7 +6,6 @@ const TABS = [
   { key: "read", label: "Channel read-out", title: "See which videos pull above their weight", body: "Each upload gets a lift score against the channel's own median, split by Shorts and long-form. Top five and bottom five, with thumbnails that open on YouTube.", art: <ArtBars /> },
   { key: "why", label: "Working / not working", title: "Three things working, three that aren't", body: "Each point cites at least two real videos from your channel. A point that can't be traced back to a video is dropped before you see it.", art: <ArtSplit /> },
   { key: "ideas", label: "Campaign ideas", title: "Three ideas you could shoot this week", body: "A hook written for the first three seconds, a 30–45 second script, the product it features and how much of it your own data backs.", art: <ArtCards /> },
-  { key: "brain", label: "Brain check", title: "Compare ideas before you shoot them", body: "A research model predicts average brain response to each script over time. Spot the idea with the strongest opening and the stretch that goes flat.", art: <ArtWave /> },
 ];
 
 export default function FeatureTabs() {
@@ -82,15 +81,6 @@ function ArtCards() {
           <rect x="10" y="112" width="70" height="16" rx="8" fill="#fdedf3" />
         </g>
       ))}
-    </svg>
-  );
-}
-function ArtWave() {
-  return (
-    <svg viewBox="0 0 320 180" className="w-full">
-      <path d="M10 120 C 50 40, 80 40, 110 90 S 170 150, 200 110 S 260 60, 310 80" fill="none" stroke="var(--color-accent)" strokeWidth="4" strokeLinecap="round" />
-      <path d="M10 130 C 60 100, 90 120, 130 110 S 200 70, 240 120 S 290 140, 310 120" fill="none" stroke="#c8b8e8" strokeWidth="3" strokeLinecap="round" />
-      <rect x="150" y="20" width="60" height="150" rx="8" fill="#16131f" opacity="0.05" />
     </svg>
   );
 }

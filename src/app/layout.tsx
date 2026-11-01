@@ -7,7 +7,7 @@ const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin
 
 export const metadata: Metadata = {
   title: "Morning Call — YouTube read-out and campaign ideas for your brand",
-  description: "Type a brand, channel or website. See what's working on YouTube, three campaign ideas, and a predicted brain-response comparison.",
+  description: "Type a brand, channel or website. See what's working on YouTube and get campaign ideas built from your own videos and products.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -30,7 +30,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {children}
         <footer className="mt-24 border-t border-line">
           <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-xs text-muted sm:flex-row sm:justify-between sm:px-6">
-            <span>Morning Call · numbers from the YouTube Data API, words from an LLM, brain predictions from Meta TRIBE v2 (CC BY-NC). Built with Llama.</span>
+            <span>Morning Call · numbers from the YouTube Data API, words from an LLM.</span>
             <span>No login. Nothing runs until you hit Analyze.</span>
           </div>
         </footer>

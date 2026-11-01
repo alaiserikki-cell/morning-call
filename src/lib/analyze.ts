@@ -3,6 +3,7 @@ import { channelById, newTracker, recentVideos, parseYouTubeRef, resolveRef, typ
 import { crawlWebsite, websiteFromText, type BrandInfo } from "./website";
 import { computeStats, type ChannelStats } from "./stats";
 import { runAnalysis, type LlmResult } from "./llm";
+import { LlmBusyError } from "./llm-provider";
 
 export type Analysis = {
   id: string;
@@ -14,6 +15,7 @@ export type Analysis = {
   stats: ChannelStats | null;
   llm: LlmResult | null;
   llmError: string | null;
+  llmBusy: boolean;
   quotaUnits: number;
 };
 
@@ -61,10 +63,12 @@ export async function getAnalysis(id: string, siteHint?: string | null, opts: { 
 
   let llm: LlmResult | null = null;
   let llmError: string | null = null;
+  let llmBusy = false;
   try {
     llm = await runAnalysis(brandName, website, stats);
   } catch (e) {
     llmError = e instanceof Error ? e.message : String(e);
+    llmBusy = e instanceof LlmBusyError;
     console.error("LLM failed", e);
   }
 
@@ -78,6 +82,7 @@ export async function getAnalysis(id: string, siteHint?: string | null, opts: { 
     stats,
     llm,
     llmError,
+    llmBusy,
     quotaUnits: q.used,
   };
   // Failed LLM runs aren't cached, so a retry gets a fresh attempt.

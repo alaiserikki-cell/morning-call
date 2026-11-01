@@ -34,8 +34,8 @@ export default async function Home() {
             <span className="text-accent">Then three ideas to post next.</span>
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base text-muted sm:text-lg">
-            Type a brand name, a YouTube channel or a website. We pull the last 50 uploads, show what&apos;s pulling its weight and what isn&apos;t, write three
-            campaign ideas from that, and compare them with a brain-response research model.
+            Type a brand name, a YouTube channel or a website. We pull the last 50 uploads, show what&apos;s pulling its weight and what isn&apos;t, and write three
+            campaign ideas from that.
           </p>
           <div className="mt-10">
             <SearchBox examples={examples} />
@@ -49,7 +49,7 @@ export default async function Home() {
           {[
             { n: "1", t: "Point us at the brand", d: "Brand name, @handle, channel link or website. If it's a name, you pick the right channel from the top matches." },
             { n: "2", t: "We read the channel", d: "Views, like and comment rates, lift against the channel median, cadence and title patterns — all counted in code." },
-            { n: "3", t: "You get a plan", d: "What's working and not, with the videos as proof, three ready scripts, and a brain check that compares them." },
+            { n: "3", t: "You get a plan", d: "What's working and not, with the videos as proof, and three ready scripts." },
           ].map((s) => (
             <div key={s.n} className="card p-6">
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-tint text-sm font-bold text-accent">{s.n}</span>
@@ -64,7 +64,7 @@ export default async function Home() {
       <section className="mx-auto mt-24 max-w-6xl px-4 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-sm font-semibold uppercase tracking-wider text-accent">What you can do</p>
-          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">One search, four answers</h2>
+          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">One search, three answers</h2>
         </div>
         <div className="mt-10">
           <FeatureTabs />
@@ -73,12 +73,11 @@ export default async function Home() {
 
       {/* Stat cards + comparison */}
       <section className="mx-auto mt-24 max-w-6xl px-4 sm:px-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-3">
           {[
             { k: "50", l: "latest uploads read per brand" },
             { k: "~30s", l: "from Analyze to results" },
             { k: "3", l: "campaign ideas with scripts" },
-            { k: "4", l: "brain regions compared per idea" },
           ].map((s) => (
             <div key={s.l} className="card p-6">
               <div className="text-3xl font-extrabold tracking-tight text-ink">{s.k}</div>
@@ -105,7 +104,6 @@ export default async function Home() {
                 <tr><td className="px-6 py-3 font-semibold">Lift</td><td className="px-6 py-3">Median views of the same format (Shorts vs long-form)</td><td className="px-6 py-3 text-muted">A Short isn&apos;t judged against a 20-minute video.</td></tr>
                 <tr><td className="px-6 py-3 font-semibold">Like and comment rate</td><td className="px-6 py-3">Per view, channel median</td><td className="px-6 py-3 text-muted">Separates reach from reaction.</td></tr>
                 <tr><td className="px-6 py-3 font-semibold">Title patterns</td><td className="px-6 py-3">Videos with vs without the pattern</td><td className="px-6 py-3 text-muted">Numbers, questions, Hinglish, offers.</td></tr>
-                <tr><td className="px-6 py-3 font-semibold">Brain check</td><td className="px-6 py-3">The other two ideas</td><td className="px-6 py-3 text-muted">Strongest opening and flattest stretch, side by side.</td></tr>
               </tbody>
             </table>
           </div>
