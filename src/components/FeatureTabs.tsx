@@ -3,9 +3,10 @@
 import { useState } from "react";
 
 const TABS = [
-  { key: "read", label: "Channel read-out", title: "See which videos pull above their weight", body: "Each upload gets a lift score against the channel's own median, split by Shorts and long-form. Top five and bottom five, with thumbnails that open on YouTube.", art: <ArtBars /> },
-  { key: "why", label: "Working / not working", title: "Three things working, three that aren't", body: "Each point cites at least two real videos from your channel. A point that can't be traced back to a video is dropped before you see it.", art: <ArtSplit /> },
-  { key: "ideas", label: "Campaign ideas", title: "Three ideas you could shoot this week", body: "A hook written for the first three seconds, a 30–45 second script, the product it features and how much of it your own data backs.", art: <ArtCards /> },
+  { key: "cards", label: "Your cards", title: "Six cards, about two minutes", body: "Reel ideas with a hook and shot list, static ads, a product photo brief and a title fix for one of your weakest videos. Approve, improve, remix or skip each one.", art: <ArtCards /> },
+  { key: "ads", label: "Ads from your products", title: "Real products, ready-to-post ads", body: "Ads are laid out with your logo, your colors and real product photos and prices from your store, in 1:1 and 9:16. Download them as PNGs.", art: <ArtAd /> },
+  { key: "why", label: "Why each card", title: "Every card shows its proof", body: "Each card is built from a pattern in your own videos and links to them, with real views and lift. Outliers that may be paid or celebrity-driven are flagged.", art: <ArtBars /> },
+  { key: "approved", label: "What gets approved", title: "Your choices shape the next six", body: "Skip every title fix and the next batch has none. Approve reel ideas and you get more. Across brands, see which cards each category approves.", art: <ArtSplit /> },
 ];
 
 export default function FeatureTabs() {
@@ -81,6 +82,28 @@ function ArtCards() {
           <rect x="10" y="112" width="70" height="16" rx="8" fill="#fdedf3" />
         </g>
       ))}
+    </svg>
+  );
+}
+function ArtAd() {
+  return (
+    <svg viewBox="0 0 320 180" className="w-full">
+      <g transform="translate(40 14)">
+        <rect width="150" height="150" rx="12" fill="var(--color-accent)" />
+        <circle cx="112" cy="70" r="42" fill="white" opacity="0.25" />
+        <rect x="88" y="44" width="46" height="56" rx="8" fill="white" />
+        <rect x="14" y="40" width="64" height="10" rx="5" fill="white" />
+        <rect x="14" y="56" width="50" height="10" rx="5" fill="white" />
+        <rect x="14" y="76" width="56" height="6" rx="3" fill="white" opacity="0.7" />
+        <rect x="14" y="112" width="48" height="18" rx="9" fill="#16131f" />
+      </g>
+      <g transform="translate(206 14)">
+        <rect width="84" height="150" rx="12" fill="var(--color-accent)" />
+        <rect x="20" y="20" width="44" height="54" rx="8" fill="white" />
+        <rect x="10" y="88" width="60" height="9" rx="4" fill="white" />
+        <rect x="10" y="102" width="44" height="9" rx="4" fill="white" />
+        <rect x="10" y="124" width="40" height="14" rx="7" fill="#16131f" />
+      </g>
     </svg>
   );
 }

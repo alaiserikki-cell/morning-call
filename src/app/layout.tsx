@@ -6,8 +6,8 @@ import "./globals.css";
 const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Morning Call — YouTube read-out and campaign ideas for your brand",
-  description: "Type a brand, channel or website. See what's working on YouTube and get campaign ideas built from your own videos and products.",
+  title: "Morning Call — ready-to-approve marketing cards for your brand",
+  description: "Type a brand or website and get six ready marketing cards (reel ideas, ads from your real products, a photo brief, a title fix) built from your own YouTube and store.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
