@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { complete } from "./llm-provider";
-import type { BrandInfo } from "./website";
+import type { BrandInfo, Product } from "./website";
 import type { ChannelStats, VideoStat } from "./stats";
 
 const SYSTEM = `You are a YouTube strategist for Indian consumer brands.
@@ -46,9 +46,11 @@ function videoBrief(v: VideoStat) {
   };
 }
 
-function buildPrompt(brandName: string, brand: BrandInfo | null, stats: ChannelStats | null) {
+function buildPrompt(brandName: string, brand: BrandInfo | null, stats: ChannelStats | null, products: Product[]) {
   const data = {
     brand_name: brandName,
+    // Real products from the brand kit (the only products ideas may name).
+    products: products.length ? products.map((p) => ({ name: p.name, price: p.price ?? "not available", currency: p.price != null ? p.currency || "not available" : undefined })) : "not available",
     website: brand?.blocked
       ? "not available (the site blocked automated reading)"
       : brand
@@ -58,7 +60,6 @@ function buildPrompt(brandName: string, brand: BrandInfo | null, stats: ChannelS
           hero_claims: brand.heroClaims,
           product_categories: brand.categories.map((c) => c.name),
           price_range: brand.priceRange ?? "not available",
-          products: brand.products.slice(0, 40).map((p) => ({ name: p.name, type: p.type, price: p.price })),
           tone_words: brand.toneWords,
         }
       : "not available",
@@ -127,8 +128,8 @@ function scrubNumbers(text: string, allowed: Set<string>) {
     .trim();
 }
 
-export async function runAnalysis(brandName: string, brand: BrandInfo | null, stats: ChannelStats | null): Promise<LlmResult> {
-  const prompt = buildPrompt(brandName, brand, stats);
+export async function runAnalysis(brandName: string, brand: BrandInfo | null, stats: ChannelStats | null, products: Product[]): Promise<LlmResult> {
+  const prompt = buildPrompt(brandName, brand, stats, products);
   const allowed = new Set(prompt.match(/\d+(?:[.,]\d+)?/g) ?? []);
 
   // One call per input; output that fails validation isn't cached, so a later run can try again.
@@ -153,7 +154,7 @@ export async function runAnalysis(brandName: string, brand: BrandInfo | null, st
 
   const working = cleanPoints(parsed.working);
   const notWorking = cleanPoints(parsed.not_working);
-  const productNames = new Set((brand?.products ?? []).map((p) => p.name.toLowerCase()));
+  const productNames = new Set(products.map((p) => p.name.toLowerCase()));
 
   const ideas: CampaignIdea[] = parsed.ideas.slice(0, 3).map((i, idx) => {
     const builds = i.builds_on && working[i.builds_on - 1] ? i.builds_on : null;

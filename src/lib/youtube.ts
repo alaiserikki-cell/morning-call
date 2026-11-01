@@ -19,7 +19,8 @@ export type ChannelChoice = { id: string; title: string; handle: string | null; 
 export type Video = {
   id: string;
   title: string;
-  description: string;
+  description: string; // first 600 chars, for the LLM
+  links: string[]; // every URL in the full description, for finding the brand site
   publishedAt: string;
   thumbnail: string;
   durationSec: number;
@@ -182,6 +183,7 @@ export async function recentVideos(q: QuotaTracker, uploadsPlaylist: string): Pr
     id: i.id,
     title: i.snippet?.title ?? "",
     description: (i.snippet?.description ?? "").slice(0, 600),
+    links: (i.snippet?.description ?? "").match(/https?:\/\/[^\s)"'<>]+/gi) ?? [],
     publishedAt: i.snippet?.publishedAt,
     thumbnail: i.snippet?.thumbnails?.medium?.url ?? i.snippet?.thumbnails?.default?.url ?? "",
     durationSec: parseDuration(i.contentDetails?.duration ?? ""),

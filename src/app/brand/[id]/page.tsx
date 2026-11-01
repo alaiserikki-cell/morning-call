@@ -4,6 +4,8 @@ import { fmtNum, fmtLift, fmtPct, fmtDuration } from "@/lib/format";
 import type { VideoStat } from "@/lib/stats";
 import type { AnalysisPoint } from "@/lib/llm";
 import Ideas from "@/components/Ideas";
+import BrandKitStrip from "@/components/BrandKitStrip";
+import { loadKit } from "@/lib/brandkit";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -25,6 +27,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
   }
 
   const s = a.stats;
+  const kit = await loadKit(a.id).catch(() => null);
   const byId = new Map((s?.videos ?? []).map((v) => [v.id, v]));
 
   return (
@@ -56,6 +59,8 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
           No YouTube channel found for this brand, so this is <b>website-only mode</b>: there are no video stats, and ideas are based on the website alone.
         </Notice>
       )}
+
+      <BrandKitStrip kit={kit} brandId={a.id} brandName={a.brandName} />
 
       {/* Stat cards */}
       {s && a.channel && (

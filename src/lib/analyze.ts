@@ -1,6 +1,7 @@
 import { getCachedAnalysis, setCachedAnalysis } from "./cache";
 import { channelById, newTracker, recentVideos, parseYouTubeRef, resolveRef, type ChannelInfo } from "./youtube";
-import { crawlWebsite, websiteFromText, type BrandInfo } from "./website";
+import { crawlWebsite, websiteFromShortLinks, websiteFromText, websiteFromVideos, type BrandInfo } from "./website";
+import { activeProducts, ensureKit } from "./brandkit";
 import { computeStats, type ChannelStats } from "./stats";
 import { runAnalysis, type LlmResult } from "./llm";
 import { LlmBusyError } from "./llm-provider";
@@ -45,11 +46,14 @@ export async function getAnalysis(id: string, siteHint?: string | null, opts: { 
     site ??= websiteFromText(channel.description);
   }
 
-  // YouTube pull and website crawl run side by side.
-  const [videos, website] = await Promise.all([
-    channel ? recentVideos(q, channel.uploadsPlaylist) : Promise.resolve([]),
-    site ? crawlWebsite(site).catch(() => null) : Promise.resolve(null),
-  ]);
+  // YouTube pull and website crawl run side by side when we already know the site. Otherwise the
+  // site comes from the brand's own links in recent video descriptions (the API has no About links).
+  const videosP = channel ? recentVideos(q, channel.uploadsPlaylist) : Promise.resolve([]);
+  if (!site && channel) {
+    const links = (await videosP).flatMap((v) => v.links);
+    site = websiteFromVideos([...(await videosP).map((v) => v.links.join(" "))]) ?? (await websiteFromShortLinks(links));
+  }
+  const [videos, website] = await Promise.all([videosP, site ? crawlWebsite(site).catch(() => null) : Promise.resolve(null)]);
 
   // Website-only mode: the site may still link to a channel.
   if (!channel && website?.youtubeLinks.length) {
@@ -59,13 +63,21 @@ export async function getAnalysis(id: string, siteHint?: string | null, opts: { 
   }
 
   const stats = channel && videos.length ? computeStats(videos) : null;
+
+  // Brand kit is stored separately so user edits (removed products, colors) survive re-runs.
+  // The LLM only ever sees the kit's active products.
+  const kit = await ensureKit(id, website, channel?.thumbnail ?? null).catch((e) => {
+    console.error("brand kit failed", e);
+    return null;
+  });
+  const products = kit ? activeProducts(kit) : (website?.products ?? []);
   const brandName = channel?.title ?? website?.name ?? (site ? new URL(site).hostname : "Unknown brand");
 
   let llm: LlmResult | null = null;
   let llmError: string | null = null;
   let llmBusy = false;
   try {
-    llm = await runAnalysis(brandName, website, stats);
+    llm = await runAnalysis(brandName, website ? { ...website, products } : null, stats, products);
   } catch (e) {
     llmError = e instanceof Error ? e.message : String(e);
     llmBusy = e instanceof LlmBusyError;
