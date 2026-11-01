@@ -94,6 +94,7 @@ export const products = pgTable("products", {
 export const cardBatches = pgTable("card_batches", {
   id: text("id").primaryKey(),
   brandId: text("brand_id").notNull(),
+  plan: jsonb("plan"), // BatchPlan used for this batch (mix, default chips, what was learned)
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

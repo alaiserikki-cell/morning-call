@@ -8,6 +8,7 @@ import { patternName } from "./llm";
 import { eligibleTitleFeatures, outlierIds, titleFeatureDefs, type FeatureCompare, type VideoStat } from "./stats";
 import { activeProducts, loadKit, type KitProduct } from "./brandkit";
 import { getAnalysis, type Analysis } from "./analyze";
+import { planForPrompt, type BatchPlan } from "./prefs";
 export { cardText } from "./card-text";
 import { type ImproveChip } from "./card-constants";
 export { IMPROVE_CHIPS, type ImproveChip } from "./card-constants";
@@ -44,7 +45,6 @@ export type Card = {
 type Pattern = { id: string; kind: "working" | "not working"; name: string; point: string; evidence: string[] };
 
 
-const MIX: Record<CardType, number> = { reel_idea: 2, static_ad: 2, product_photo: 1, title_fix: 1 };
 
 // ---------- Context: everything the prompt and the code checks need ----------
 
@@ -136,10 +136,26 @@ Rules for every card:
 - A video can support only one pattern. Don't cite a video for a pattern other than the one it already backs.
 - Prefer non-outlier videos as evidence; outliers are probably paid or celebrity-driven.`;
 
-function batchPrompt(ctx: Ctx, prefs?: string) {
-  const titleFix = ctx.eligible.length && ctx.bottomIds.size ? "1 title_fix" : "1 more reel_idea (no title features qualify for a title fix)";
-  return `DATA:\n${JSON.stringify(dataBlock(ctx), null, 1)}\n\n${SHAPES}\n${prefs ? `\nWhat this team has liked so far:\n${prefs}\n` : ""}
-Return JSON: { "cards": [ ...exactly 6 cards: 2 reel_idea, 2 static_ad, 1 product_photo, ${titleFix} ] }`;
+const titleFixPossible = (ctx: Ctx) => ctx.eligible.length > 0 && ctx.bottomIds.size > 0;
+
+const defaultMix = (ctx: Ctx): Record<CardType, number> =>
+  titleFixPossible(ctx) ? { reel_idea: 2, static_ad: 2, product_photo: 1, title_fix: 1 } : { reel_idea: 3, static_ad: 2, product_photo: 1, title_fix: 0 };
+
+function batchPrompt(ctx: Ctx, mix: Record<CardType, number>, plan: BatchPlan | null, previous: string[]) {
+  const counts = (Object.entries(mix) as [CardType, number][])
+    .filter(([, n]) => n > 0)
+    .map(([t, n]) => `${n} ${t}`)
+    .join(", ");
+  const style = plan ? planForPrompt(plan, CHIP_RULES) : "";
+  return [
+    `DATA:\n${JSON.stringify(dataBlock(ctx), null, 1)}`,
+    `${SHAPES}\n- Make exactly one card an exploration: something this channel hasn't tried yet, citing at most one video.`,
+    style ? `What this team has shown it wants:\n${style}` : "",
+    previous.length ? `The team has already seen these cards; don't repeat their ideas: ${previous.join(" / ")}` : "",
+    `Return JSON: { "cards": [ ...exactly 6 cards: ${counts} ] }`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 // ---------- Validation in code ----------
@@ -249,7 +265,7 @@ function checkCard(raw: unknown, ctx: Ctx, allowed: Set<string>, claimed: Map<st
   return { type: c.type, patternId: pattern.id, patternName: pattern.name, evidence, content, confidence, effort, tags };
 }
 
-function checkBatch(rawCards: unknown[], ctx: Ctx, allowed: Set<string>) {
+function checkBatch(rawCards: unknown[], ctx: Ctx, allowed: Set<string>, mix: Record<CardType, number>) {
   const claimed = new Map<string, string>();
   for (const p of ctx.patterns) for (const id of p.evidence) if (!claimed.has(id)) claimed.set(id, p.id);
   const counts: Record<string, number> = {};
@@ -257,7 +273,7 @@ function checkBatch(rawCards: unknown[], ctx: Ctx, allowed: Set<string>) {
   let dropped = 0;
   for (const raw of rawCards) {
     const card = checkCard(raw, ctx, allowed, claimed);
-    const cap = card ? (card.type === "reel_idea" && !(ctx.eligible.length && ctx.bottomIds.size) ? 3 : MIX[card.type]) : 0;
+    const cap = card ? mix[card.type] : 0;
     if (!card || (counts[card.type] ?? 0) >= cap) {
       dropped++;
       continue;
@@ -294,6 +310,17 @@ function rowToCard(r: typeof schema.cards.$inferSelect): Card {
 // Columns written for a checked card, on the card row and on each version row.
 const scored = (c: Checked) => ({ content: c.content, evidence: c.evidence, confidence: c.confidence, effort: c.effort, tags: c.tags });
 
+/** The plan the latest batch was made with (null for a first batch). */
+export async function latestPlan(brandId: string): Promise<BatchPlan | null> {
+  if (!db) return null;
+  const [batch] = await db.select({ plan: schema.cardBatches.plan }).from(schema.cardBatches).where(eq(schema.cardBatches.brandId, brandId)).orderBy(desc(schema.cardBatches.createdAt)).limit(1);
+  return (batch?.plan as BatchPlan | null) ?? null;
+}
+
+export async function cardsTitleFixPossible(brandId: string) {
+  return titleFixPossible(await loadCtx(brandId));
+}
+
 export async function getFeed(brandId: string): Promise<Card[] | null> {
   if (!db) return null;
   const [batch] = await db.select().from(schema.cardBatches).where(eq(schema.cardBatches.brandId, brandId)).orderBy(desc(schema.cardBatches.createdAt)).limit(1);
@@ -302,8 +329,11 @@ export async function getFeed(brandId: string): Promise<Card[] | null> {
   return rows.map(rowToCard);
 }
 
-/** One LLM call → up to 6 validated cards, stored as a new batch. */
-export async function generateBatch(brandId: string, prefs?: string): Promise<{ cards: Card[]; dropped: number }> {
+/**
+ * One LLM call → up to 6 validated cards, stored as a new batch. With a plan (Get the next 6),
+ * the mix, default chips and avoided products come from the team's own actions.
+ */
+export async function generateBatch(brandId: string, plan: BatchPlan | null = null): Promise<{ cards: Card[]; dropped: number }> {
   if (!db) throw new Error("DATABASE_URL is required for cards");
   // A batch made in the last 2 minutes is reused, so a double load doesn't spend two calls.
   const [recent] = await db
@@ -311,21 +341,25 @@ export async function generateBatch(brandId: string, prefs?: string): Promise<{ 
     .from(schema.cardBatches)
     .where(and(eq(schema.cardBatches.brandId, brandId), gt(schema.cardBatches.createdAt, new Date(Date.now() - 120_000))))
     .limit(1);
-  if (recent && !prefs) return { cards: (await getFeed(brandId)) ?? [], dropped: 0 };
+  if (recent && !plan) return { cards: (await getFeed(brandId)) ?? [], dropped: 0 };
 
   const ctx = await loadCtx(brandId);
   if (!ctx.patterns.length) throw new Error("No patterns from the channel yet, so there's nothing to build cards from.");
-  const prompt = batchPrompt(ctx, prefs);
+  // Products the team only ever skipped are left out of the prompt and the checks.
+  if (plan?.avoidProducts.length) ctx.products = ctx.products.filter((p) => !plan.avoidProducts.includes(p.name));
+  const mix = plan?.mix ?? defaultMix(ctx);
+  const seen = await db.select({ content: schema.cards.content }).from(schema.cards).where(eq(schema.cards.brandId, brandId)).orderBy(desc(schema.cards.createdAt)).limit(18);
+  const prompt = batchPrompt(ctx, mix, plan, seen.map((r) => (r.content as { name: string }).name));
   const allowed = allowedNumbers(prompt);
   const ok = (t: string) => BatchOut.safeParse(safeJson(t)).success;
   const text = await complete(SYSTEM, [{ role: "user", content: prompt }], { purpose: "cards", json: true, accept: ok });
   const parsed = BatchOut.safeParse(safeJson(text));
   if (!parsed.success) throw new Error("The card writer returned something unreadable. Try again.");
-  const { cards: checked, dropped } = checkBatch(parsed.data.cards, ctx, allowed);
+  const { cards: checked, dropped } = checkBatch(parsed.data.cards, ctx, allowed, mix);
   if (!checked.length) throw new Error("None of the generated cards passed the checks. Try again.");
 
   const batchId = randomUUID();
-  await db.insert(schema.cardBatches).values({ id: batchId, brandId });
+  await db.insert(schema.cardBatches).values({ id: batchId, brandId, plan });
   const rows = checked.map((c, i) => ({
     id: randomUUID(),
     batchId,

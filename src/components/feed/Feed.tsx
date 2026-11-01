@@ -38,7 +38,11 @@ async function postEvent(body: object) {
   }
 }
 
-export default function Feed({ initialCards, ctx }: { initialCards: Card[] | null; ctx: FeedContext }) {
+export default function Feed({ initialCards, initialLearned = [], ctx }: { initialCards: Card[] | null; initialLearned?: string[]; ctx: FeedContext }) {
+  const [learned, setLearned] = useState<string[]>(initialLearned);
+  const [nextBusy, setNextBusy] = useState(false);
+  const [nextError, setNextError] = useState<string | null>(null);
+  const feedTop = useRef<HTMLDivElement>(null);
   const [cards, setCards] = useState<Card[]>(initialCards ?? []);
   const [loading, setLoading] = useState(!initialCards?.length);
   const [error, setError] = useState<string | null>(null);
@@ -97,12 +101,37 @@ export default function Feed({ initialCards, ctx }: { initialCards: Card[] | nul
     focus(after?.id ?? null);
   }
 
+  // After each action, refresh what the next batch would change (computed on the server, no LLM call).
+  const refreshLearned = useCallback(async () => {
+    const res = await fetch(`/api/prefs?brandId=${encodeURIComponent(ctx.brandId)}`).catch(() => null);
+    const j = res?.ok ? await res.json() : null;
+    if (j?.learned?.length) setLearned(j.learned);
+  }, [ctx.brandId]);
+
+  async function getNext() {
+    setNextBusy(true);
+    setNextError(null);
+    try {
+      const j = await post<{ cards: Card[]; learned: string[] }>("/api/cards/next", { brandId: ctx.brandId });
+      setCards(j.cards);
+      setLearned(j.learned);
+      shownAt.current = {};
+      focus(null);
+      feedTop.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (e) {
+      setNextError(e instanceof Error ? e.message : "Couldn't write the next cards");
+    } finally {
+      setNextBusy(false);
+    }
+  }
+
   async function decide(card: Card, action: "approve" | "skip", reason: SkipReason | null = null) {
     const before = card.status;
     replace({ ...card, status: action === "approve" ? "approved" : "skipped" });
     next(card.id);
     try {
       await postEvent({ cardId: card.id, action, reason, secondsToDecide: seconds(card.id), viewerId: viewerId(), shareToken: ctx.shareToken ?? null });
+      refreshLearned();
     } catch {
       replace({ ...card, status: before });
       setFocusId(card.id);
@@ -116,6 +145,7 @@ export default function Feed({ initialCards, ctx }: { initialCards: Card[] | nul
     try {
       const j = await post<{ card: Card }>(`/api/cards/${card.id}/improve`, { chips, note, secondsToDecide: seconds(card.id), viewerId: viewerId(), shareToken: ctx.shareToken ?? null });
       replace(j.card);
+      refreshLearned();
       setPanel(null);
       setChips([]);
       setNote("");
@@ -146,6 +176,7 @@ export default function Feed({ initialCards, ctx }: { initialCards: Card[] | nul
     try {
       const j = await post<{ card: Card }>(`/api/cards/${card.id}/pick`, { versionId, secondsToDecide: seconds(card.id), viewerId: viewerId(), shareToken: ctx.shareToken ?? null });
       replace(j.card);
+      refreshLearned();
       setRemix(null);
       setPanel(null);
     } catch (e) {
@@ -201,7 +232,16 @@ export default function Feed({ initialCards, ctx }: { initialCards: Card[] | nul
   const done = cards.length - pending.length;
 
   return (
-    <div>
+    <div ref={feedTop} className="scroll-mt-24">
+      {learned.length > 0 && (
+        <div className="mb-4 rounded-2xl border border-accent/20 bg-tint-2 px-4 py-3">
+          <p className="text-xs font-bold uppercase tracking-wider text-accent">What your feed learned</p>
+          {learned.map((s) => (
+            <p key={s} className="mt-1 text-sm text-ink">{s}</p>
+          ))}
+        </div>
+      )}
+
       {/* Header + progress */}
       <div className="sticky top-16 z-10 -mx-4 mb-4 flex items-center justify-between gap-3 bg-white/90 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-full sm:border sm:border-line sm:px-5">
         <p className="text-sm font-bold text-ink">
@@ -321,6 +361,14 @@ export default function Feed({ initialCards, ctx }: { initialCards: Card[] | nul
             </article>
           );
         })}
+      </div>
+
+      <div className="mt-6 flex flex-col items-center gap-2">
+        <button onClick={getNext} disabled={nextBusy} className="btn-primary !px-6 !py-3">
+          {nextBusy ? "Writing your next 6…" : "Get the next 6"}
+        </button>
+        <p className="text-xs text-muted">Built from what you approved, improved and skipped.</p>
+        {nextError && <p className="text-sm text-bad">{nextError}</p>}
       </div>
 
       <ApprovedTray cards={approved} ctx={ctx} />
