@@ -6,6 +6,8 @@ import type { Project } from "@/lib/projects/store";
 import type { BasisItem } from "@/lib/projects/brief";
 import DataTools from "./DataTools";
 
+const PRIVATE = process.env.NEXT_PUBLIC_MC_PRIVATE === "1";
+
 function Card({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <section className="card mt-6 p-5 sm:p-6">
@@ -109,6 +111,15 @@ export default function Workspace({ initial }: { initial: Project }) {
     }
   }
 
+  async function remove() {
+    if (!window.confirm(`Delete ${p.clientName} and all its answers? This can't be undone.`)) return;
+    const res = await fetch(`/api/projects/${p.id}`, { method: "DELETE" });
+    if (res.ok) {
+      router.push("/projects");
+      router.refresh();
+    } else setError("It couldn't be deleted. Try again.");
+  }
+
   const clientLink = typeof window === "undefined" ? `/q/${p.answerToken}` : `${window.location.origin}/q/${p.answerToken}`;
 
   return (
@@ -120,13 +131,17 @@ export default function Workspace({ initial }: { initial: Project }) {
         </div>
         <a href={`/api/projects/${p.id}/export`} className="btn-ghost">Download summary</a>
       </div>
-      <p className="mt-2 text-xs text-muted">Keep this page&apos;s link private: anyone who has it can open the project.</p>
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted">
+        <span>{PRIVATE ? "Stored only on this computer." : "Keep this page's link private: anyone who has it can open the project."}</span>
+        <button onClick={remove} className="font-semibold text-bad hover:underline">Delete project</button>
+      </div>
 
       {notice && <p className="mt-4 rounded-xl bg-good-tint p-3 text-sm text-good">{notice}</p>}
       {error && <p className="mt-4 rounded-xl bg-bad-tint p-3 text-sm text-bad">{error}</p>}
 
       <Card n={1} title="What the client actually said">
         <p>{p.brief.summary}</p>
+        {p.brief.readChars && <p className="mt-2 rounded-lg bg-bad-tint p-2 text-xs font-semibold text-bad">Only the first {p.brief.readChars.toLocaleString("en-IN")} of {p.statement.length.toLocaleString("en-IN")} characters were read, because the local AI has limited room. Anything later in the statement isn&apos;t reflected here.</p>}
         {[["Goals", p.brief.goals], ["Stated as true, not yet verified", p.brief.facts], ["What they expect to receive", p.brief.deliverables]].map(([label, items]) =>
           (items as { text: string; quote: string }[]).length ? (
             <div key={label as string} className="mt-4">
@@ -155,9 +170,9 @@ export default function Workspace({ initial }: { initial: Project }) {
       <Card n={2} title="Clarifying questions">
         <div className="rounded-xl border border-line p-3">
           <p className="font-semibold">Send to the client</p>
-          <p className="text-xs text-muted">This link shows only the questions, not your notes or the rest of this project. Answers appear below when you reload.</p>
+          <p className="text-xs text-muted">{PRIVATE ? "Private mode runs only on this computer, so a client can't open a link. Send the CSV, then import their answers below." : "This link shows only the questions, not your notes or the rest of this project. Answers appear below when you reload."}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button
+            {!PRIVATE && <button
               onClick={async () => {
                 await navigator.clipboard.writeText(clientLink);
                 setCopied(true);
@@ -165,7 +180,7 @@ export default function Workspace({ initial }: { initial: Project }) {
               className="btn-primary"
             >
               {copied ? "Link copied" : "Copy client link"}
-            </button>
+            </button>}
             <a href={`/api/projects/${p.id}/export?as=csv`} className="btn-ghost">Download questions (CSV)</a>
           </div>
         </div>
@@ -209,7 +224,9 @@ export default function Workspace({ initial }: { initial: Project }) {
                   <span className="ml-2 rounded-full bg-tint-2 px-2 py-0.5 text-[11px] font-semibold text-muted">{q.dimension}</span>
                   {q.priority === "must" && <span className="ml-1 rounded-full bg-tint px-2 py-0.5 text-[11px] font-semibold text-accent-dark">Must answer</span>}
                 </p>
+                {q.followUp && <p className="mt-1 text-sm"><span className="font-semibold">Then ask:</span> {q.followUp}</p>}
                 <p className="mt-1 text-xs text-muted">{q.why}{q.assumption ? ` Removes the assumption: ${q.assumption}` : ""}</p>
+                {q.listenFor && <p className="mt-1 text-xs text-muted"><span className="font-semibold text-ink">Listen for:</span> {q.listenFor}</p>}
                 <textarea key={a?.updatedAt ?? "new"} defaultValue={a?.answer ?? ""} onBlur={(e) => saveOne(q.id, e.target.value)} rows={2} placeholder="Answer…" className="mt-2 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-accent/60" />
                 {a && <p className="text-[11px] text-muted">Source: {a.source === "client-link" ? "client's link" : a.source === "csv" ? "CSV import" : a.source === "pasted-text" ? "pasted reply" : "typed here"}</p>}
               </div>
@@ -233,7 +250,7 @@ export default function Workspace({ initial }: { initial: Project }) {
 
       <Card n={4} title="Diagnosis and hypotheses">
         <p className="text-muted">Built only from the answers and evidence above. {mustOpen > 0 ? `${mustOpen} must-answer question${mustOpen === 1 ? " is" : "s are"} still open, so expect gaps.` : "All must-answer questions are in."}</p>
-        <button onClick={generate} disabled={busy === "insights"} className="btn-primary mt-3">{busy === "insights" ? "Writing, up to a minute…" : p.insights ? "Update from latest answers" : "Write hypotheses"}</button>
+        <button onClick={generate} disabled={busy === "insights"} className="btn-primary mt-3">{busy === "insights" ? (PRIVATE ? "Writing. This can take several minutes…" : "Writing, up to a minute…") : p.insights ? "Update from latest answers" : "Write hypotheses"}</button>
         {stale && <p className="mt-2 text-xs font-semibold text-bad">Answers have changed since these were written. Update them.</p>}
 
         {p.insights && (
@@ -254,6 +271,7 @@ export default function Workspace({ initial }: { initial: Project }) {
               ))}
             </div>
             <h3 className="mt-5 font-semibold">Hypotheses, all unproven</h3>
+            {p.insights.hypotheses.length === 0 && <p className="mt-2 text-sm font-semibold text-bad">None could be tied to real evidence, so none are shown. Add more answers or data, then update.</p>}
             <div className="mt-2 space-y-3">
               {p.insights.hypotheses.map((h, i) => (
                 <div key={i} className="rounded-xl border border-line p-3">

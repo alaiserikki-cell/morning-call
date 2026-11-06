@@ -44,3 +44,7 @@ __pycache__/
 .vercel
 .env*
 !.env.example
+
+# private mode: local build and confidential data
+/.next-private/
+/.private-data/

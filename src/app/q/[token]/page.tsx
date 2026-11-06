@@ -21,7 +21,7 @@ export default async function ClientQuestions({ params }: { params: Promise<{ to
     <main className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
       <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">A few questions for {p.clientName}</h1>
       <p className="mt-2 text-sm text-muted">These help us avoid assuming things about your business. Skip anything you don&apos;t know, and say so if an answer is confidential. You can come back to this link later.</p>
-      <ClientAnswerForm token={token} questions={p.questions.map((q) => ({ id: q.id, question: q.question, why: q.why, priority: q.priority }))} initial={answers} />
+      <ClientAnswerForm token={token} questions={p.questions.map((q) => ({ id: q.id, question: q.followUp ? `${q.question} ${q.followUp}` : q.question, why: q.why, priority: q.priority }))} initial={answers} />
     </main>
   );
 }

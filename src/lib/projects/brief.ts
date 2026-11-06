@@ -6,6 +6,7 @@ import { complete } from "@/lib/llm-provider";
 import { allowedNumbers, safeJson, scrubNumbers, unban } from "@/lib/llm-utils";
 import { getCompanyReport } from "@/lib/company/report";
 import { evidenceOptions } from "@/lib/company/insights";
+import { BANK, QUESTION_RULES, claimQuestions, repeatsBank, weakness } from "./question-bank";
 import type { Datasets, Project } from "./store";
 
 // Scope and data, plus the four dimensions of JOJOLK-Brand/brand-diagnosis-analyzer (framework only).
@@ -13,8 +14,12 @@ export const DIMENSIONS = ["Scope", "Customer", "Product", "Brand", "Channel", "
 export type Dimension = (typeof DIMENSIONS)[number];
 
 export type QuotedItem = { text: string; quote: string };
-export type Brief = { summary: string; goals: QuotedItem[]; facts: QuotedItem[]; assumptions: string[]; deliverables: QuotedItem[]; droppedForNoQuote: number };
-export type ProjectQuestion = { id: string; dimension: Dimension; question: string; why: string; assumption: string; priority: "must" | "should"; standard: boolean };
+export type Brief = { summary: string; goals: QuotedItem[]; facts: QuotedItem[]; assumptions: string[]; deliverables: QuotedItem[]; droppedForNoQuote: number; readChars?: number };
+
+// A small local model has far less room than a cloud one, so private mode reads less at once.
+const IS_PRIVATE = process.env.MC_PRIVATE === "1";
+const MAX_INPUT = IS_PRIVATE ? 12000 : 30000;
+export type ProjectQuestion = { id: string; dimension: Dimension; question: string; why: string; assumption: string; priority: "must" | "should"; standard: boolean; followUp?: string; listenFor?: string };
 
 export const normalise = (s: string) => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[‐-―]/g, "-").replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -28,16 +33,8 @@ const BriefOut = z.object({
   facts: z.array(Quoted).default([]),
   deliverables: z.array(Quoted).default([]),
   assumptions: z.array(z.string()).default([]),
-  questions: z.array(z.object({ dimension: z.enum(DIMENSIONS), question: z.string().min(10), why: z.string().min(5), assumption: z.string().default(""), priority: z.enum(["must", "should"]).default("should") })).default([]),
+  questions: z.array(z.object({ dimension: z.enum(DIMENSIONS).catch("Scope"), question: z.string().min(10), why: z.string().min(5), assumption: z.string().default(""), priority: z.enum(["must", "should"]).catch("should") })).default([]),
 });
-
-const STANDARD: Omit<ProjectQuestion, "id">[] = [
-  { dimension: "Scope", question: "What decision will this work feed, who makes it, and by what date?", why: "It sets how much testing fits and who must agree.", assumption: "That there is time for the full plan.", priority: "must", standard: true },
-  { dimension: "Data and measurement", question: "Which single metric decides whether this has worked?", why: "Different metrics can pick different winners.", assumption: "That everyone means the same thing by success.", priority: "must", standard: true },
-  { dimension: "Data and measurement", question: "What customer, order and marketing data can you share, and does customer consent cover this use?", why: "It decides which hypotheses can be tested with real behaviour.", assumption: "That the data exists and can be used.", priority: "must", standard: true },
-  { dimension: "Scope", question: "What has already been tried, and what happened?", why: "It avoids repeating work and shows what the team already believes.", assumption: "That this is a fresh start.", priority: "should", standard: true },
-  { dimension: "Scope", question: "What can't change: budget, brand elements, channels, legal limits?", why: "It sets the limits of any recommendation.", assumption: "That every option is open.", priority: "should", standard: true },
-];
 
 const BRIEF_SYSTEM = `You are a senior marketing strategist preparing for a client engagement. Your job is to separate what the client actually said from what is being assumed.
 Rules:
@@ -46,18 +43,33 @@ Rules:
 - Do not treat a claim as verified: a fact here only means the client stated it.
 - Questions must be ones this statement leaves open, specific to it, and answerable by the client. Never ask something the statement already answers.
 - Each question names the assumption it removes.
+${QUESTION_RULES}
 - Plain, direct English. Return only valid JSON.`;
+
+const MAX_QUESTIONS = 20;
+
+/** The whole sentence around a quote, so a question doesn't quote a fragment. Falls back to the quote. */
+function fullSentence(quote: string, source: string) {
+  const at = source.toLowerCase().indexOf(quote.trim().toLowerCase());
+  if (at < 0) return quote;
+  const before = source.slice(0, at);
+  const start = Math.max(before.lastIndexOf(". "), before.lastIndexOf("\n"));
+  const rest = source.slice(at + quote.trim().length - 1);
+  const stop = rest.search(/[.!?](\s|$)|\n/);
+  const sentence = source.slice(start < 0 ? 0 : start + 1, stop < 0 ? source.length : at + quote.trim().length - 1 + stop + 1).trim();
+  return sentence.length <= 220 ? sentence : quote;
+}
 
 export async function analyseStatement(clientName: string, statement: string): Promise<{ brief: Brief; questions: ProjectQuestion[] }> {
   const prompt = `CLIENT: ${clientName}
 
 PROBLEM STATEMENT:
 """
-${statement.slice(0, 30000)}
+${statement.slice(0, MAX_INPUT)}
 """
 
-These standard questions are already included, so do not repeat them:
-${STANDARD.map((q) => `- ${q.question}`).join("\n")}
+These core questions are already included, so do not repeat them:
+${BANK.map((q) => `- ${q.question}`).join("\n")}
 
 Return JSON:
 {
@@ -68,9 +80,9 @@ Return JSON:
   "assumptions": [ "something the statement assumes but does not establish" ],
   "questions": [ { "dimension": one of ${JSON.stringify(DIMENSIONS)}, "question": "...", "why": "what the answer changes", "assumption": "the assumption it removes", "priority": "must" or "should" } ]
 }
-Give twelve to eighteen questions, spread across the dimensions, with at most six marked "must".`;
+Give ${IS_PRIVATE ? "three to four" : "five to six"} questions that only this client's situation raises.`;
 
-  const text = await complete(BRIEF_SYSTEM, [{ role: "user", content: prompt }], { purpose: "project-brief", json: true, accept: (t) => BriefOut.safeParse(safeJson(t)).success });
+  const text = await complete(BRIEF_SYSTEM, [{ role: "user", content: prompt }], { purpose: "project-brief", json: true, schema: z.toJSONSchema(BriefOut, { io: "output" }), accept: (t) => BriefOut.safeParse(safeJson(t)).success });
   const parsed = BriefOut.safeParse(safeJson(text));
   if (!parsed.success) throw new Error("The AI's reply couldn't be read. Try again.");
   const d = parsed.data;
@@ -81,10 +93,14 @@ Give twelve to eighteen questions, spread across the dimensions, with at most si
       if (!ok) dropped++;
       return ok;
     });
-  const brief: Brief = { summary: unban(d.summary), goals: check(d.goals), facts: check(d.facts), deliverables: check(d.deliverables), assumptions: d.assumptions.map(unban), droppedForNoQuote: dropped };
-  const merged = [...d.questions.map((q) => ({ ...q, question: unban(q.question), why: unban(q.why), assumption: unban(q.assumption), standard: false })), ...STANDARD];
+  const brief: Brief = { summary: unban(d.summary), goals: check(d.goals), facts: check(d.facts), deliverables: check(d.deliverables), assumptions: d.assumptions.map(unban), droppedForNoQuote: dropped, ...(statement.length > MAX_INPUT ? { readChars: MAX_INPUT } : {}) };
+  // Tailored questions must pass the same bar as the core ones, or they aren't sent.
+  const tailored = d.questions.filter((q) => !weakness(q.question) && !repeatsBank(q.question)).slice(0, 5).map((q) => ({ ...q, question: unban(q.question), why: unban(q.why), assumption: unban(q.assumption), standard: false }));
+  const whole = (i: QuotedItem) => ({ ...i, quote: fullSentence(i.quote, statement) });
+  const merged = [...claimQuestions(brief.facts.map(whole), brief.goals.map(whole)), ...tailored, ...BANK];
   const rank = (q: { priority: string }) => (q.priority === "must" ? 0 : 1);
-  const questions = merged.sort((a, b) => rank(a) - rank(b) || DIMENSIONS.indexOf(a.dimension) - DIMENSIONS.indexOf(b.dimension)).map((q, i) => ({ ...q, id: `Q${i + 1}` }));
+  // Long questionnaires go unanswered, so the optional ones make way when the list runs long.
+  const questions = merged.sort((a, b) => rank(a) - rank(b) || DIMENSIONS.indexOf(a.dimension) - DIMENSIONS.indexOf(b.dimension)).slice(0, MAX_QUESTIONS).map((q, i) => ({ ...q, id: `Q${i + 1}` }));
   return { brief, questions };
 }
 
@@ -92,9 +108,9 @@ const MapOut = z.object({ answers: z.array(z.object({ id: z.string(), quote: z.s
 
 /** Matches a free-form reply (like an email) to questions. Only exact quotes survive, so nothing is put in the client's mouth. */
 export async function mapFreeText(questions: ProjectQuestion[], reply: string) {
-  const system = `You match a client's written reply to a list of questions. For each question the reply really answers, copy the exact words of the answer from the reply, character for character. Skip questions the reply does not answer. Never rephrase or infer. Return only valid JSON.`;
-  const prompt = `QUESTIONS:\n${questions.map((q) => `${q.id}: ${q.question}`).join("\n")}\n\nREPLY:\n"""\n${reply.slice(0, 30000)}\n"""\n\nReturn JSON: { "answers": [ { "id": "Q1", "quote": "exact words from the reply" } ] }`;
-  const text = await complete(system, [{ role: "user", content: prompt }], { purpose: "project-answers", json: true, accept: (t) => MapOut.safeParse(safeJson(t)).success });
+  const system = `You match a client's written reply to a list of questions. Most replies answer at least one question, even indirectly in their own words, so look carefully before returning nothing. For each question the reply really answers, copy the exact words of the answer from the reply, character for character. Skip questions the reply does not answer. Never rephrase or infer. Return only valid JSON.`;
+  const prompt = `QUESTIONS:\n${questions.map((q) => `${q.id}: ${q.question}`).join("\n")}\n\nREPLY:\n"""\n${reply.slice(0, MAX_INPUT)}\n"""\n\nReturn JSON: { "answers": [ { "id": "Q1", "quote": "exact words from the reply" } ] }`;
+  const text = await complete(system, [{ role: "user", content: prompt }], { purpose: "project-answers", json: true, schema: { type: "object", required: ["answers"], properties: { answers: { type: "array", items: { type: "object", required: ["id", "quote"], properties: { id: { type: "string", enum: questions.map((q) => q.id) }, quote: { type: "string" } } } } } }, accept: (t) => MapOut.safeParse(safeJson(t)).success });
   const parsed = MapOut.safeParse(safeJson(text));
   if (!parsed.success) throw new Error("The AI's reply couldn't be read. Try again.");
   const known = new Set(questions.map((q) => q.id));
@@ -140,6 +156,22 @@ function dataFacts(d: Datasets) {
   return facts;
 }
 
+/** Makes a model cite real refs: citing nothing, or something that doesn't exist, doesn't fit the schema. */
+function insightsSchema(refs: string[]) {
+  const basis = { type: "array", minItems: 1, items: refs.length ? { type: "string", enum: refs } : { type: "string" } };
+  const text = { type: "string" };
+  return {
+    type: "object",
+    required: ["diagnosis", "hypotheses"],
+    properties: {
+      diagnosis: { type: "array", items: { type: "object", required: ["dimension", "status", "finding", "basis"], properties: { dimension: { type: "string", enum: ["Product", "Brand", "Channel", "Communication"] }, status: { type: "string", enum: ["Strength", "Weakness", "Mixed", "Unknown"] }, finding: text, basis: { ...basis, minItems: 0 } } } },
+      hypotheses: { type: "array", minItems: 1, items: { type: "object", required: ["statement", "dimension", "basis", "test", "decision"], properties: { statement: text, dimension: text, basis, test: text, decision: text } } },
+    },
+  };
+}
+
+const DEFAULT_DECISION = "Agree the threshold before the test, then act on the result.";
+
 export async function writeProjectInsights(p: Project): Promise<ProjectInsights> {
   const qById = new Map(p.questions.map((q) => [q.id, q]));
   const refs = new Map<string, BasisItem>();
@@ -167,7 +199,8 @@ Rules:
 - Use only the data below, never your own knowledge of the company.
 - A client's answer or brief is what the client said, not proof. Measured data and client data are stronger.
 - Every hypothesis and diagnosis row cites refs from EVIDENCE. If a dimension has no evidence, set status to "Unknown" and say what is missing.
-- A hypothesis is unproven: word it with "may". Do not write numerals; the app shows the numbers.
+- A hypothesis is unproven: start its claim with "may", for example "Delivery delays may drive cancellations". Never use "will".
+- Do not write numerals or thresholds in any text, and never invent targets. The app shows the numbers.
 - Tests must use the client's data, interviews, surveys or live organic experiments. Decisions say what happens under each outcome, with the threshold agreed before the test.
 - Do not contradict a client's answer. If evidence conflicts with it, make that conflict a hypothesis to test.
 - Plain, direct English. Return only valid JSON.`;
@@ -185,10 +218,10 @@ Return JSON:
   "diagnosis": [ { "dimension": "Product" | "Brand" | "Channel" | "Communication", "status": "Strength" | "Weakness" | "Mixed" | "Unknown", "finding": "one sentence", "basis": ["ref"] } ],
   "hypotheses": [ { "statement": "one testable sentence", "dimension": "Customer, Product, Brand, Channel or Communication", "basis": ["ref"], "test": "one sentence", "decision": "one sentence" } ]
 }
-Give one diagnosis row per dimension and six to ten hypotheses.`;
+Give one diagnosis row per dimension and ${IS_PRIVATE ? "four to six" : "six to ten"} hypotheses.`;
   const allowed = allowedNumbers(prompt);
   const clean = (s: string) => unban(scrubNumbers(s, allowed));
-  const text = await complete(system, [{ role: "user", content: prompt }], { purpose: "project-insights", json: true, accept: (t) => InsightsOut.safeParse(safeJson(t)).success });
+  const text = await complete(system, [{ role: "user", content: prompt }], { purpose: "project-insights", json: true, schema: insightsSchema([...refs.keys()]), accept: (t) => InsightsOut.safeParse(safeJson(t)).success });
   const parsed = InsightsOut.safeParse(safeJson(text));
   if (!parsed.success) throw new Error("The AI's reply couldn't be read. Try again.");
   const toBasis = (keys: string[]) => keys.map((k) => refs.get(k)).filter((x): x is BasisItem => !!x);
@@ -205,9 +238,9 @@ Give one diagnosis row per dimension and six to ten hypotheses.`;
     hypotheses: parsed.data.hypotheses
       .map((h) => {
         const basis = toBasis(h.basis);
-        return { statement: clean(h.statement), dimension: h.dimension, basis, test: clean(h.test), decision: clean(h.decision), onlyAssumption: basis.every((b) => b.kind === "Client's brief") };
+        return { statement: clean(h.statement), dimension: h.dimension, basis, test: clean(h.test), decision: clean(h.decision) || DEFAULT_DECISION, onlyAssumption: basis.every((b) => b.kind === "Client's brief") };
       })
-      .filter((h) => h.basis.length && h.statement && h.test && h.decision),
+      .filter((h) => h.basis.length && h.statement && h.test),
     stillAssumed: open.filter((q) => q.priority === "must").map((q) => ({ id: q.id, question: q.question, assumption: q.assumption })),
     usedCompanyData: usedCompany,
     usedClientData: [...(p.datasets.rfm ? ["customer segments"] : []), ...(p.datasets.funnel ? ["channel funnel"] : []), ...(p.datasets.abTests?.length ? ["A/B tests"] : [])],

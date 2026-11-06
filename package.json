@@ -8,9 +8,11 @@
     "start": "next start",
     "lint": "eslint",
     "seed": "tsx scripts/seed.ts",
+    "private": "node scripts/private.mjs",
     "db:push": "drizzle-kit push"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.5.15",
     "@google/genai": "^2.32.0",
     "@neondatabase/serverless": "^1.2.0",
     "app-store-scraper": "^0.18.0",

@@ -11,8 +11,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const answer = (qid: string) => p.answers.find((a) => a.questionId === qid)?.answer ?? "";
 
   if (new URL(req.url).searchParams.get("as") === "csv") {
-    const lines = [["id", "topic", "priority", "question", "why we ask", "answer"].join(",")];
-    for (const q of p.questions) lines.push([q.id, q.dimension, q.priority, q.question, q.why, answer(q.id)].map(csvCell).join(","));
+    const lines = [["id", "topic", "priority", "question", "follow-up", "why we ask", "answer"].join(",")];
+    for (const q of p.questions) lines.push([q.id, q.dimension, q.priority, q.question, q.followUp ?? "", q.why, answer(q.id)].map(csvCell).join(","));
     return new Response(`﻿${lines.join("\r\n")}`, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="${fileName(p.clientName)}-questions.csv"` } });
   }
 
@@ -25,7 +25,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   b.assumptions.forEach((a) => md.push(`- ${a}`));
   md.push("", "## Clarifying questions");
   for (const q of p.questions) {
-    md.push(`**${q.id} (${q.dimension}${q.priority === "must" ? ", must answer" : ""}).** ${q.question}`, `Answer: ${answer(q.id) || "not answered"}`, "");
+    md.push(`**${q.id} (${q.dimension}${q.priority === "must" ? ", must answer" : ""}).** ${q.question}${q.followUp ? ` Then: ${q.followUp}` : ""}`, `Answer: ${answer(q.id) || "not answered"}`, "");
   }
   const i = p.insights;
   if (i) {

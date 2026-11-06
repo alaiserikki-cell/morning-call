@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getProject, updateProject } from "@/lib/projects/store";
+import { deleteProject, getProject, updateProject } from "@/lib/projects/store";
 import { parseStoreRef } from "@/lib/company/sources";
 
 const Patch = z.object({
@@ -30,4 +30,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (b.appId !== undefined) appId = b.appId ? (parseStoreRef(b.appId) ?? b.appId) : null;
   await updateProject(id, { datasets, appId });
   return NextResponse.json({ datasets, appId });
+}
+
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  await deleteProject(id);
+  return NextResponse.json({ ok: true });
 }

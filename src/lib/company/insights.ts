@@ -4,6 +4,7 @@ import { z } from "zod";
 import { complete, LlmBusyError } from "@/lib/llm-provider";
 import { allowedNumbers, safeJson, scrubNumbers, unban } from "@/lib/llm-utils";
 import type { ReviewFindings } from "./reviews";
+import { QUESTION_RULES, weakness } from "@/lib/projects/question-bank";
 import type { StoreData, YoutubeData } from "./sources";
 
 export type EvidenceItem = { key: string; text: string; count: number };
@@ -35,6 +36,7 @@ Rules:
 - Do not write numerals or percentages. The app shows all numbers itself.
 - Decision rules must say what the team will do under each outcome, and say the exact threshold is to be agreed before the test.
 - Tests must use order data, customer interviews, surveys or live organic content experiments.
+- Clarifying questions follow these rules: ${QUESTION_RULES}
 - Plain, direct English. Return only valid JSON with no commentary.`;
 
 export async function writeInsights(store: StoreData, f: ReviewFindings, yt: YoutubeData | null, options: EvidenceItem[]) {
@@ -57,6 +59,7 @@ Give six to eight hypotheses, each citing at least one key, and five to seven qu
   const text = await complete(SYSTEM, [{ role: "user", content: prompt }], {
     purpose: "company-insights",
     json: true,
+    schema: z.toJSONSchema(Out, { io: "output" }),
     accept: (t) => Out.safeParse(safeJson(t)).success,
   });
   const parsed = Out.safeParse(safeJson(text));
@@ -68,7 +71,7 @@ Give six to eight hypotheses, each citing at least one key, and five to seven qu
       return { statement: clean(h.statement), evidence, thin: evidence.every((e) => e.count < 10), test: clean(h.test), decision: clean(h.decision) };
     })
     .filter((h) => h.evidence.length > 0 && h.statement && h.test && h.decision);
-  const questions: Question[] = parsed.data.questions.map((q) => ({ question: clean(q.question), why: clean(q.why) })).filter((q) => q.question && q.why);
+  const questions: Question[] = parsed.data.questions.map((q) => ({ question: clean(q.question), why: clean(q.why) })).filter((q) => q.question && q.why && !weakness(q.question));
   return hypotheses.length ? { hypotheses, questions } : null;
 }
 

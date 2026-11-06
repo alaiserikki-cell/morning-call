@@ -28,6 +28,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </nav>
           </div>
         </header>
+        {process.env.NEXT_PUBLIC_MC_PRIVATE === "1" && (
+          <p className="bg-good-tint px-4 py-1.5 text-center text-xs font-semibold text-good">Private mode: AI and data stay on this computer. Company analysis still looks up public data by company name.</p>
+        )}
         {children}
         <footer className="mt-24 border-t border-line">
           <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-xs text-muted sm:flex-row sm:justify-between sm:px-6">

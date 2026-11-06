@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { Brief, ProjectInsights, ProjectQuestion } from "./brief";
 
@@ -101,6 +101,18 @@ export async function saveAnswers(project: Pick<Project, "id" | "questions">, it
     saved++;
   }
   return { saved, removed };
+}
+
+/** Removes the project and every answer. */
+export async function deleteProject(id: string) {
+  await need().delete(schema.clientAnswers).where(eq(schema.clientAnswers.projectId, id));
+  await need().delete(schema.clientProjects).where(eq(schema.clientProjects.id, id));
+  // A plain delete leaves the old text inside the local database file until it's rewritten.
+  if (process.env.MC_PRIVATE === "1") {
+    await need().execute(sql`VACUUM FULL client_answers`);
+    await need().execute(sql`VACUUM FULL client_projects`);
+    await need().execute(sql`CHECKPOINT`);
+  }
 }
 
 export async function updateProject(id: string, patch: Partial<{ appId: string | null; datasets: Datasets; insights: ProjectInsights }>) {

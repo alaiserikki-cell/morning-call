@@ -21,5 +21,5 @@ export async function GET() {
       dbStatus = "error";
     }
   }
-  return NextResponse.json({ ok: true, db: dbStatus, llmCallsToday, model: process.env.LLM_MODEL ?? null });
+  return NextResponse.json({ ok: true, db: dbStatus, llmCallsToday, model: process.env.LLM_MODEL ?? null, private: process.env.MC_PRIVATE === "1" });
 }
