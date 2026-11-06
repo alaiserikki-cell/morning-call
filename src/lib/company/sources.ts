@@ -243,7 +243,7 @@ export async function loadSitemap(website: string | null, notes: string[]): Prom
       notes.push("The company's robots.txt does not allow reading its sitemap, so supply was not read.");
       return null;
     }
-    const first = await fetchText(start, 8000);
+    const first = await fetchText(start, 15000);
     const locs = (xml: string) => [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1]);
     let urls: string[];
     if (/<sitemapindex/i.test(first)) {
@@ -275,8 +275,9 @@ export async function loadSitemap(website: string | null, notes: string[]): Prom
       biggestCount: slugs.length,
       topWords: [...counts].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([word, count]) => ({ word, count, share: Math.round((100 * count) / slugs.length) })),
     };
-  } catch {
-    notes.push("The company's sitemap could not be read.");
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : "unknown error";
+    notes.push(`The company's sitemap could not be read from our server (${reason}). It may block cloud servers, so check it by hand.`);
     return null;
   }
 }
