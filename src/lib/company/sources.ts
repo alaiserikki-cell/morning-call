@@ -248,7 +248,7 @@ export async function loadSitemap(website: string | null, notes: string[]): Prom
     let urls: string[];
     if (/<sitemapindex/i.test(first)) {
       const children = locs(first).filter((u) => robotsAllows(rules, new URL(u).pathname)).slice(0, MAX_SITEMAP_FILES);
-      const parts = await Promise.all(children.map((u) => fetchText(u, 10000).catch(() => "")));
+      const parts = await Promise.all(children.map((u) => fetchText(u, 25000).catch(() => "")));
       urls = parts.flatMap(locs);
     } else {
       urls = locs(first);
