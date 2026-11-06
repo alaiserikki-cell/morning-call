@@ -1,4 +1,4 @@
-import { pgTable, text, jsonb, timestamp, serial, integer, doublePrecision, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, jsonb, timestamp, serial, integer, doublePrecision, boolean, primaryKey } from "drizzle-orm/pg-core";
 
 // Full analysis result for a channel (or website-only brand), cached 24h.
 export const analyses = pgTable("analyses", {
@@ -179,3 +179,32 @@ export const feedback = pgTable("feedback", {
   payFor: text("pay_for"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+// A client's brief: problem statement, facts checked against it, questions and later insights.
+// No login: the random id is the access key, and owner_id only lists a browser's own projects.
+export const clientProjects = pgTable("client_projects", {
+  id: text("id").primaryKey(),
+  ownerId: text("owner_id"),
+  clientName: text("client_name").notNull(),
+  statement: text("statement").notNull(),
+  brief: jsonb("brief").notNull(), // summary, goals, facts, assumptions
+  questions: jsonb("questions").notNull(), // Question[]
+  answerToken: text("answer_token").notNull(), // the client's link; shows questions only
+  appId: text("app_id"), // linked company analysis
+  datasets: jsonb("datasets").notNull().default({}), // aggregates only; raw files stay in the browser
+  insights: jsonb("insights"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const clientAnswers = pgTable(
+  "client_answers",
+  {
+    projectId: text("project_id").notNull(),
+    questionId: text("question_id").notNull(),
+    answer: text("answer").notNull(),
+    source: text("source").notNull(), // typed | client-link | csv | pasted-text
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.questionId] })],
+);

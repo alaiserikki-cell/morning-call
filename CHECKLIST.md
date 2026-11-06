@@ -13,3 +13,6 @@ Live site: https://morning-call-bay.vercel.app
 Each phase is one commit on GitHub (alaiserikki-cell/morning-call), so any phase can be reviewed or reverted on its own.
 
 8. **Company analysis.** Open `/company`, type **Circle**, pick "Circle: Buy & Sell Used Items". Within a minute you get the report: store data, repeated-phrase check, complaint themes, motivations, YouTube, sitemap, hypotheses, pathway and questions.
+
+
+9. **Client projects.** Open `/projects`, add a client name and problem statement. Check the quotes, copy the client link, answer in a private window, then press **Write hypotheses**. Each one should cite an answer, the brief or data.
