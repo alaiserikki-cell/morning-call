@@ -11,3 +11,5 @@ Live site: https://morning-call-bay.vercel.app
 7. **The numbers.** On a brand page, scroll below the cards to "The numbers behind your cards" (always open): stats, what's working, and top/bottom videos.
 
 Each phase is one commit on GitHub (alaiserikki-cell/morning-call), so any phase can be reviewed or reverted on its own.
+
+8. **Company analysis.** Open `/company`, type **Circle**, pick "Circle: Buy & Sell Used Items". Within a minute you get the report: store data, repeated-phrase check, complaint themes, motivations, YouTube, sitemap, hypotheses, pathway and questions.

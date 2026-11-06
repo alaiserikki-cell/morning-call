@@ -56,14 +56,14 @@ export function normalizeUrl(input: string): string | null {
 type RobotsRule = { allow: boolean; pattern: string; re: RegExp };
 
 /** Longest matching rule wins; Allow wins a tie (RFC 9309). `*` and a trailing `$` are supported. */
-function robotsAllows(rules: RobotsRule[], path: string) {
+export function robotsAllows(rules: RobotsRule[], path: string) {
   let best: RobotsRule | null = null;
   for (const r of rules)
     if (r.re.test(path) && (!best || r.pattern.length > best.pattern.length || (r.pattern.length === best.pattern.length && r.allow))) best = r;
   return !best || best.allow;
 }
 
-function parseRobots(txt: string): RobotsRule[] {
+export function parseRobots(txt: string): RobotsRule[] {
   const rules: RobotsRule[] = [];
   let applies = false;
   let inAgents = false;

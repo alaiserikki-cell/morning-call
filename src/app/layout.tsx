@@ -22,6 +22,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </Link>
             <nav className="flex items-center gap-1 text-sm font-medium text-muted sm:gap-4">
               <Link href="/#how" className="hidden px-2 py-1 hover:text-ink sm:inline">How it works</Link>
+              <Link href="/company" className="px-2 py-1 hover:text-ink">Company analysis</Link>
               <Link href="/#analyze" className="btn-primary !px-4 !py-2">Analyze a brand</Link>
             </nav>
           </div>
@@ -29,7 +30,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {children}
         <footer className="mt-24 border-t border-line">
           <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-xs text-muted sm:flex-row sm:justify-between sm:px-6">
-            <span>Morning Call · numbers from the YouTube Data API, words from an LLM.</span>
+            <span>Morning Call · numbers computed from public data, words from an LLM.</span>
             <span>No login. Nothing runs until you hit Analyze.</span>
           </div>
         </footer>

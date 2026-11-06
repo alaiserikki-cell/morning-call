@@ -13,7 +13,9 @@
   "dependencies": {
     "@google/genai": "^2.32.0",
     "@neondatabase/serverless": "^1.2.0",
+    "app-store-scraper": "^0.18.0",
     "drizzle-orm": "^0.45.4",
+    "google-play-scraper": "^10.1.4",
     "html-to-image": "^1.11.13",
     "next": "15.5.28",
     "react": "19.1.0",

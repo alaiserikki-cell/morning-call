@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { desc, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import SearchBox, { type Example } from "@/components/SearchBox";
@@ -55,6 +56,10 @@ export default async function Home() {
           <div className="mt-10">
             <SearchBox examples={examples} />
           </div>
+          <p className="mt-6 text-sm text-muted">
+            Researching a company&apos;s customers instead?{" "}
+            <Link href="/company" className="font-semibold text-accent hover:text-accent-dark">Get a full customer analysis →</Link>
+          </p>
         </div>
       </section>
 
